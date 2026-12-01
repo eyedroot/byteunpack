@@ -1,23 +1,29 @@
-# DevUtils 1.17.0 coverage
+# DevUtils 1.17.0 tool coverage
 
-Baseline: [DevUtils 1.17.0 release](https://devutils.com/changelog/), [tool screenshots](https://devutils.com/demo/), and [integration reference](https://devutils.com/help/devutils-integrations-2/). The integration reference identifies itself as current through DevUtils 1.14. The feature scope follows documented behavior and screenshots. A running DevUtils 1.17.0 app has yet to be used for comparison.
+The [DevUtils demo](https://devutils.com/demo/) names 47 tools. The [1.17.0 change history](https://devutils.com/archives/DevUtils-1.17.0.html) documents later tool options, while the [integration reference](https://devutils.com/help/devutils-integrations-2/) identifies itself as current through 1.14. The catalog below maps all 47 demo entries to ByteUnpack's desktop and CLI tool IDs.
 
-| Milestone | Tools | Comparison cases |
-| --- | --- | --- |
-| First build | JSON format, minify and validate; Base64 text; Hex ↔ ASCII; URL parser and codec | Exact JSON numbers and invalid input, Unicode and padding, malformed Hex, URL components and repeated query fields |
-| First build | Unix time, JWT, UUID/ULID, hash, text diff | Seconds vs milliseconds and timezone, decoded vs signature-verified JWT, ID decoding, hash vectors, line additions/deletions |
-| Remaining parity | YAML ⇄ JSON, CSV ⇄ JSON, number base, case conversion, line sort and dedupe, HTML entity, backslash escaping | Data types, ordering, quoting, overflow, Unicode and line endings |
-| Remaining parity | HTML/CSS/JavaScript/XML/ERB/LESS/SCSS formatting and minifying, SQL formatting | Dialects, whitespace-sensitive syntax, comments, invalid input |
-| Remaining parity | HTML and Markdown preview, regular expressions, string inspection, cron, color | Inert previews, regex flags and captures, grapheme counts, time zones and DST, alpha channels |
-| Remaining parity | Base64 image, QR reading and generation, lorem ipsum, random strings, X.509 | File and image options, decode failures, generation options, PEM and DER |
-| Remaining parity | HTML → JSX, PHP ⇄ JSON, PHP serialization/deserialization, SVG → CSS, cURL → code, JSON → code | Supported languages and options, escaping, nested inputs. Parse cURL as data. |
-| Desktop workflow | Menu bar, global shortcut, clipboard suggestions, keyboard search, favorites, settings, Terminal, Raycast, Alfred | Launch from outside the app, suggest tools from explicit input, copy output, and retain preferences across launches |
+| Group | ByteUnpack tool IDs |
+| --- | --- |
+| Format | `json`, `html-format`, `css-format`, `js-format`, `erb-format`, `less-format`, `scss-format`, `xml-format`, `sql-format`, `lines` |
+| Convert | `yaml-json`, `json-yaml`, `json-csv`, `csv-json`, `number-base`, `case`, `color`, `php-json`, `json-php` |
+| Encode and decode | `base64`, `base64-image`, `hex` (ASCII to Hex), `hex-ascii`, `url-codec`, `html-entity`, `escape`, `php-serialize`, `php-unserialize` |
+| Inspect and preview | `url` (URL parser and query to JSON), `jwt`, `time`, `regex`, `html-preview`, `diff`, `string-inspect`, `markdown-preview`, `cron`, `x509` |
+| Generate | `ids`, `lorem`, `qr`, `hash`, `random` |
+| Generate code | `html-jsx`, `svg-css`, `curl-code`, `json-code` |
 
-## First build verification
+## Usage and option differences
 
-- All nine tool IDs are callable through the Rust CLI. JWT exposes claims and marks the signature as unverified. Signature verification remains open.
-- Base64 text and ASCII/Hex match the independent Swift reference in 871 cases with Rust Anything 5.1.0. The check is reproducible with `bash verification/check-encoding.sh`.
-- The Apple Silicon bundle was launched locally. JSON formatting, Base64, the command palette, and reopening a hidden window with `open` were exercised. The system-wide shortcut and macOS 14 runtime still need direct verification.
-- Other tools still require comparison against DevUtils. Public behavior that cannot be checked against a running reference remains unverified.
+- JSON supports key sorting, JSONPath and JSON Lines. Query parsing groups repeated URL parameters into arrays. The optional form decode mode interprets `+` as a space.
+- JWT supports selecting an algorithm and verifying its signature with a local secret or public key. Verification checks the signature. Issuer, audience and token lifetime are application policy. X.509 inspection reports certificate properties and dates without evaluating trust.
+- Regex supports Rust regex syntax, including named captures. Rust regex does not implement lookaround or backreferences. Cron uses an optional IANA time zone.
+- Image and QR CLI inputs use Base64 or a data URL. In the desktop app, select a local image or certificate with **Open file**. QR supports L, M, Q and H error correction. The DevUtils logo, watermark and content-template controls have no equivalents yet.
+- PHP converters handle literal arrays and scalar values. They reject code execution, interpolation and serialized objects. JSON to CSV can flatten nested objects with dotted keys. CSV to JSON supports delimiter, header and transpose settings.
+- HTML and Markdown previews render sanitized content in a sandbox and block scripts and external requests. HTML, XML and ERB compacting preserves text content. ERB formatting does not format Ruby code inside a template. CSS reduction preserves uncertain constructs; SQL dialect choices use a shared formatter rather than dialect validation.
+- cURL code targets include JavaScript Fetch, Node.js Fetch, Python, Rust, Go and Java. The parser accepts common request arguments and rejects unsupported flags and file references. JSON to Code supports TypeScript, Python and Rust; DevUtils' additional languages and JSON Schema input are pending. The JSX converter rejects some constructs, including inline style attributes.
 
-For each item, compare relevant options, outputs, invalid input, and entry points against the documented version. Add any DevUtils-specific behavior found during comparison to the applicable tool's tests.
+## Verification
+
+- `cargo test --workspace --locked` includes a CLI test that runs all 47 desktop tool IDs, plus a QR round trip and an error-path check.
+- `bash verification/check-encoding.sh` compares the shipping Base64 and Hex functions against the independent Swift reference with Rust Anything 5.1.0.
+- The signed local Apple Silicon bundle was exercised with the command palette, Markdown preview, editor find, single- and two-pane layouts, the resizable divider, the settings window, and the native save dialog. The update check returned the expected no-release status for the current GitHub repository.
+- Coverage is based on the official catalog and tests against ByteUnpack. DevUtils runtime output and option-by-option equivalence have not been checked.

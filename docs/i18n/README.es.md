@@ -6,6 +6,8 @@ Herramientas de desarrollo sin conexión para macOS. Pega datos para darles form
 
 ![ByteUnpack muestra el JSON de entrada y el resultado formateado lado a lado](../screenshots/byteunpack-json.jpg)
 
+![Configuración de ByteUnpack con opciones de tema, fuente, diseño y actualizaciones](../screenshots/byteunpack-settings.jpg)
+
 | Función | Herramientas |
 | --- | --- |
 | Formato y conversión | Formatear, minificar y validar JSON, Base64 para texto, ASCII ↔ hexadecimal, análisis de URL y codificación porcentual |
@@ -51,7 +53,7 @@ bash verification/check-encoding.sh
 
 ## Estado del proyecto
 
-Esta versión inicial incluye nueve herramientas. La inspección de JWT decodifica la cabecera y los claims y muestra la firma como no verificada. Consulta el registro de funciones para ver la comparación con DevUtils y las comprobaciones pendientes. Las traducciones abarcan el README. La interfaz está en inglés. [Registro de funciones](../devutils-coverage.md)
+El catálogo incluye las 47 herramientas de la demostración oficial de DevUtils 1.17.0. Consulta el registro de funciones para ver las opciones disponibles y las diferencias con DevUtils. Las traducciones abarcan el README. La interfaz está en inglés. [Registro de funciones](../devutils-coverage.md)
 
 ## Licencia
 

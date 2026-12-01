@@ -1,0 +1,141 @@
+.preferences-shell {
+  min-height: 100vh;
+  color: var(--text);
+  background: var(--bg);
+}
+
+.preferences-header {
+  padding: 37px 36px 22px;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--sidebar);
+}
+
+.preferences-header h1 {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: -0.03em;
+}
+
+.preferences-header p {
+  margin: 5px 0 0;
+  color: var(--muted);
+}
+
+.preferences-content {
+  max-width: 750px;
+  margin: 0 auto;
+  padding: 7px 36px 36px;
+}
+
+.preferences-section {
+  padding: 18px 0 6px;
+}
+
+.preferences-section h2 {
+  margin: 0 0 7px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.preferences-row {
+  display: flex;
+  min-height: 56px;
+  gap: 18px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.preferences-row:last-child {
+  border-bottom: 0;
+}
+
+.preferences-row > span {
+  min-width: 0;
+}
+
+.preferences-row strong,
+.preferences-row small {
+  display: block;
+}
+
+.preferences-row strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.preferences-row small {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.preferences-row select,
+.preferences-row input[type="number"],
+.preferences-row button {
+  min-height: 32px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.preferences-row select {
+  max-width: 190px;
+  padding: 4px 24px 4px 9px;
+}
+
+.preferences-row input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+}
+
+.preferences-row input[type="number"] {
+  width: 72px;
+  padding: 4px 6px;
+}
+
+.preferences-row select:focus-visible,
+.preferences-row button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.preferences-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 7px;
+}
+
+.preferences-actions button {
+  padding: 5px 10px;
+}
+
+.preferences-row kbd {
+  padding: 4px 7px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  white-space: nowrap;
+}
+
+@media (max-width: 500px) {
+  .preferences-header,
+  .preferences-content {
+    padding-left: 22px;
+    padding-right: 22px;
+  }
+
+  .preferences-actions {
+    flex-direction: column;
+  }
+}

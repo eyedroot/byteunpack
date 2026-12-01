@@ -12,6 +12,15 @@ Offline developer tools for macOS. Paste data to format it, inspect a token or U
 | Inspection and comparison | JWT header and claims, Unix timestamps, unified text diffs |
 | Generation | UUID v4, ULID, and hashes including SHA-256 and Keccak-256 |
 
+## Desktop controls
+
+- **⌘K** finds tools and commands. **⌘,** opens the Settings window.
+- **⌘↵** runs the current tool. **⌘⇧V** pastes input, **⌘⇧C** copies output, and **⌘S** saves it.
+- **⌘1** switches to a single pane and **⌘2** switches to side-by-side panes. The layout selector also supports stacked panes. Drag the divider to resize the panes.
+- Settings includes theme, editor font and size, automatic execution, and GitHub Releases checks. Automatic checks can be disabled. Available updates open the Releases page.
+
+![ByteUnpack settings with theme, editor font, layout, and update controls](docs/screenshots/byteunpack-settings.jpg)
+
 ## Run locally
 
 For the desktop app, use an Apple Silicon Mac with macOS 14 or later, Xcode Command Line Tools, Rust, and Node.js 24 LTS. Run from the repository root.
@@ -51,7 +60,7 @@ bash verification/check-encoding.sh
 
 ## Project status
 
-This is an early build with nine tools. JWT inspection decodes the header and claims and reports the signature as unverified. See the feature tracker for the DevUtils comparison and remaining checks. These translations cover the README. The app interface is in English. [Feature tracker](docs/devutils-coverage.md)
+The catalog covers all 47 tools named in the DevUtils 1.17.0 demo. See the feature tracker for supported options and differences from DevUtils. These translations cover the README. The app interface is in English. [Feature tracker](docs/devutils-coverage.md)
 
 ## License
 

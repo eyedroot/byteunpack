@@ -6,6 +6,8 @@
 
 ![ByteUnpack 界面并排显示 JSON 输入和格式化结果](../screenshots/byteunpack-json.jpg)
 
+![ByteUnpack 设置窗口，提供主题、编辑器字体、布局和更新检查选项](../screenshots/byteunpack-settings.jpg)
+
 | 功能 | 工具 |
 | --- | --- |
 | 格式化与转换 | JSON 格式化、压缩和校验，Base64 文本，ASCII ↔ Hex，URL 解析和百分号编码 |
@@ -51,7 +53,7 @@ bash verification/check-encoding.sh
 
 ## 项目状态
 
-这是包含 9 个工具的早期版本。JWT 工具会解码头部和声明，并将签名标记为未验证。功能清单记录了与 DevUtils 的比较以及待验证项。翻译仅覆盖 README，应用界面为英语。 [功能清单](../devutils-coverage.md)
+工具列表包含 DevUtils 1.17.0 官方演示中的 47 项工具。支持的选项和与 DevUtils 的差异请参阅功能清单。翻译仅覆盖 README，应用界面为英语。 [功能清单](../devutils-coverage.md)
 
 ## 许可证
 

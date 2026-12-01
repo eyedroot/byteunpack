@@ -6,6 +6,8 @@ macOSでオフラインで使える開発ツールです。データを貼り付
 
 ![JSONの入力と整形結果を並べて表示したByteUnpackの画面](../screenshots/byteunpack-json.jpg)
 
+![テーマ、エディターのフォント、画面配置、更新確認を設定するByteUnpackのウィンドウ](../screenshots/byteunpack-settings.jpg)
+
 | 機能 | ツール |
 | --- | --- |
 | 整形と変換 | JSONの整形・圧縮・検証、Base64テキスト、ASCII ↔ Hex、URL解析とパーセントエンコード |
@@ -51,7 +53,7 @@ bash verification/check-encoding.sh
 
 ## 開発状況
 
-9つのツールを収録した初期ビルドです。JWTツールはヘッダーとクレームをデコードし、署名は未検証と表示します。DevUtilsとの比較と残りの確認項目は機能一覧にまとめています。翻訳の対象はREADMEです。アプリの画面は英語です。 [機能一覧](../devutils-coverage.md)
+DevUtils 1.17.0の公式デモにある47のツールを収録しています。対応オプションと相違点は機能一覧をご覧ください。翻訳の対象はREADMEです。アプリの画面は英語です。 [機能一覧](../devutils-coverage.md)
 
 ## ライセンス
 

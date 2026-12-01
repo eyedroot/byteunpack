@@ -6,6 +6,8 @@ macOS에서 오프라인으로 쓰는 개발 도구입니다. 데이터를 붙�
 
 ![JSON 원본과 포맷 결과를 나란히 보여주는 ByteUnpack 화면](../screenshots/byteunpack-json.jpg)
 
+![테마, 편집기 글꼴, 분할 배치, 업데이트 확인을 설정하는 ByteUnpack 창](../screenshots/byteunpack-settings.jpg)
+
 | 기능 | 도구 |
 | --- | --- |
 | 포맷과 변환 | JSON 포맷·압축·검증, Base64 텍스트, ASCII ↔ Hex, URL 파싱과 퍼센트 인코딩 |
@@ -51,7 +53,7 @@ bash verification/check-encoding.sh
 
 ## 프로젝트 상태
 
-도구 9개를 담은 초기 빌드입니다. JWT 도구는 헤더와 클레임을 디코딩하고 서명은 미검증 상태로 표시합니다. DevUtils와의 비교 결과와 남은 확인 항목은 기능표에 정리했습니다. 번역은 README에 적용했으며 앱 화면은 영어입니다. [기능표](../devutils-coverage.md)
+DevUtils 1.17.0 공식 데모에 나온 도구 47개를 제공합니다. 지원 옵션과 원본과의 차이는 기능표를 참고하세요. `⌘K`로 도구와 명령을 검색하고 `⌘,`로 테마, 폰트, 분할 화면, 업데이트 확인을 설정할 수 있습니다. 번역은 README에 적용했으며 앱 화면은 영어입니다. [기능표](../devutils-coverage.md)
 
 ## 라이선스
 
