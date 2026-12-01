@@ -1,0 +1,12 @@
+[package]
+name = "byteunpack-cli"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "byteunpack"
+path = "src/main.rs"
+
+[dependencies]
+byteunpack-core = { path = "../byteunpack-core" }
+clap = { version = "4", features = ["derive"] }

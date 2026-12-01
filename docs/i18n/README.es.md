@@ -1,0 +1,58 @@
+# ByteUnpack
+
+[English](../../README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · **Español** · [Français](README.fr.md) · [Deutsch](README.de.md) · [Português (Brasil)](README.pt-BR.md)
+
+Herramientas de desarrollo sin conexión para macOS. Pega datos para darles formato, inspeccionar un token o una URL, o convertirlos a otro formato. La aplicación de escritorio con Tauri 2 y la CLI comparten un núcleo en Rust.
+
+![ByteUnpack muestra el JSON de entrada y el resultado formateado lado a lado](../screenshots/byteunpack-json.jpg)
+
+| Función | Herramientas |
+| --- | --- |
+| Formato y conversión | Formatear, minificar y validar JSON, Base64 para texto, ASCII ↔ hexadecimal, análisis de URL y codificación porcentual |
+| Inspección y comparación | Cabecera y claims de JWT, marcas de tiempo Unix, diferencias de texto en formato unificado |
+| Generación | UUID v4, ULID y hashes como SHA-256 y Keccak-256 |
+
+## Ejecutar en local
+
+Para la aplicación de escritorio necesitas un Mac con Apple Silicon y macOS 14 o posterior, Xcode Command Line Tools, Rust y Node.js 24 LTS. Ejecuta estos comandos desde la raíz del repositorio.
+
+```sh
+npm ci
+npm run tauri -- dev
+```
+
+Compila y abre la aplicación local.
+
+```sh
+npm run tauri -- build --bundles app
+app="src-tauri/target/release/bundle/macos/ByteUnpack.app"
+codesign --force --sign - "$app"
+codesign --verify --strict "$app"
+open "$app"
+```
+
+Usa las mismas herramientas desde la terminal.
+
+```sh
+printf 'abc' | cargo run --locked -q -p byteunpack-cli -- run base64 --mode encode
+# YWJj
+```
+
+## Cómo se verificaron los codificadores
+
+Las cuatro funciones de Base64 y hexadecimal coincidieron con una implementación independiente en Swift en los 871 casos que se compararon con Rust Anything 5.1.0. Instala esa versión de la CLI en `.tools/bin/rust-anything` o indica su ruta absoluta en `RUST_ANYTHING_BIN`. La verificación requiere Rust 1.97 o posterior y `swiftc`.
+
+```sh
+cargo test --workspace --locked
+bash verification/check-encoding.sh
+```
+
+[Rust Anything 5.1.0](https://github.com/erkamyaman/rust-anything/releases/tag/v5.1.0)
+
+## Estado del proyecto
+
+Esta versión inicial incluye nueve herramientas. La inspección de JWT decodifica la cabecera y los claims y muestra la firma como no verificada. Consulta el registro de funciones para ver la comparación con DevUtils y las comprobaciones pendientes. Las traducciones abarcan el README. La interfaz está en inglés. [Registro de funciones](../devutils-coverage.md)
+
+## Licencia
+
+ByteUnpack se distribuye bajo la licencia MIT. [MIT](../../LICENSE)

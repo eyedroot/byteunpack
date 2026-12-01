@@ -1,0 +1,8 @@
+.DS_Store
+.tools/
+node_modules/
+dist/
+target/
+*.local
+
+/src-tauri/gen/schemas/

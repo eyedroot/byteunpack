@@ -1,0 +1,27 @@
+{"fn":"base64Encode","args":[""]}
+{"fn":"base64Encode","args":["f"]}
+{"fn":"base64Encode","args":["fo"]}
+{"fn":"base64Encode","args":["foobar"]}
+{"fn":"base64Encode","args":["한글 🙂"]}
+{"fn":"base64Encode","args":["a\u0000b\n"]}
+{"fn":"base64Decode","args":[""]}
+{"fn":"base64Decode","args":["Zg=="]}
+{"fn":"base64Decode","args":["Zm8="]}
+{"fn":"base64Decode","args":["Zm9vYmFy"]}
+{"fn":"base64Decode","args":["7ZWc6riAIPCfmYI="]}
+{"fn":"base64Decode","args":["Zg"]}
+{"fn":"base64Decode","args":["Zh=="]}
+{"fn":"base64Decode","args":["Zg==\n"]}
+{"fn":"base64Decode","args":["/w=="]}
+{"fn":"asciiToHex","args":[""]}
+{"fn":"asciiToHex","args":["ASCII"]}
+{"fn":"asciiToHex","args":["\u0000\n\u007f"]}
+{"fn":"asciiToHex","args":["한글"]}
+{"fn":"hexToAscii","args":[""]}
+{"fn":"hexToAscii","args":["414243"]}
+{"fn":"hexToAscii","args":["0a7F"]}
+{"fn":"hexToAscii","args":["4"]}
+{"fn":"hexToAscii","args":["gg"]}
+{"fn":"hexToAscii","args":["4 1"]}
+{"fn":"hexToAscii","args":["+1"]}
+{"fn":"hexToAscii","args":["80"]}

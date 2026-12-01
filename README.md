@@ -1,0 +1,58 @@
+# ByteUnpack
+
+**English** · [한국어](docs/i18n/README.ko.md) · [日本語](docs/i18n/README.ja.md) · [简体中文](docs/i18n/README.zh-CN.md) · [繁體中文](docs/i18n/README.zh-TW.md) · [Español](docs/i18n/README.es.md) · [Français](docs/i18n/README.fr.md) · [Deutsch](docs/i18n/README.de.md) · [Português (Brasil)](docs/i18n/README.pt-BR.md)
+
+Offline developer tools for macOS. Paste data to format it, inspect a token or URL, or convert it to another representation. The Tauri 2 desktop app and the CLI share a Rust core.
+
+![ByteUnpack's JSON formatter with input and formatted output side by side](docs/screenshots/byteunpack-json.jpg)
+
+| Features | Tools |
+| --- | --- |
+| Formatting and conversion | JSON format, minify and validate, Base64 text, ASCII ↔ Hex, URL parse and percent encoding |
+| Inspection and comparison | JWT header and claims, Unix timestamps, unified text diffs |
+| Generation | UUID v4, ULID, and hashes including SHA-256 and Keccak-256 |
+
+## Run locally
+
+For the desktop app, use an Apple Silicon Mac with macOS 14 or later, Xcode Command Line Tools, Rust, and Node.js 24 LTS. Run from the repository root.
+
+```sh
+npm ci
+npm run tauri -- dev
+```
+
+Build and open a local app bundle.
+
+```sh
+npm run tauri -- build --bundles app
+app="src-tauri/target/release/bundle/macos/ByteUnpack.app"
+codesign --force --sign - "$app"
+codesign --verify --strict "$app"
+open "$app"
+```
+
+Use the same tools from your terminal.
+
+```sh
+printf 'abc' | cargo run --locked -q -p byteunpack-cli -- run base64 --mode encode
+# YWJj
+```
+
+## How the encoders were checked
+
+The four Base64 and Hex functions matched an independent Swift reference in 871 cases using Rust Anything 5.1.0. Install the pinned CLI at `.tools/bin/rust-anything` or set `RUST_ANYTHING_BIN` to its absolute path. The check requires Rust 1.97 or later and `swiftc`.
+
+```sh
+cargo test --workspace --locked
+bash verification/check-encoding.sh
+```
+
+[Rust Anything 5.1.0](https://github.com/erkamyaman/rust-anything/releases/tag/v5.1.0)
+
+## Project status
+
+This is an early build with nine tools. JWT inspection decodes the header and claims and reports the signature as unverified. See the feature tracker for the DevUtils comparison and remaining checks. These translations cover the README. The app interface is in English. [Feature tracker](docs/devutils-coverage.md)
+
+## License
+
+ByteUnpack is available under the MIT license. [MIT](LICENSE)

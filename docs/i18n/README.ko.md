@@ -1,0 +1,58 @@
+# ByteUnpack
+
+[English](../../README.md) · **한국어** · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Português (Brasil)](README.pt-BR.md)
+
+macOS에서 오프라인으로 쓰는 개발 도구입니다. 데이터를 붙여넣어 포맷을 정리하거나, 토큰과 URL의 내용을 살펴보거나, 다른 형식으로 변환할 수 있습니다. Tauri 2 데스크톱 앱과 CLI가 같은 Rust 코어를 사용합니다.
+
+![JSON 원본과 포맷 결과를 나란히 보여주는 ByteUnpack 화면](../screenshots/byteunpack-json.jpg)
+
+| 기능 | 도구 |
+| --- | --- |
+| 포맷과 변환 | JSON 포맷·압축·검증, Base64 텍스트, ASCII ↔ Hex, URL 파싱과 퍼센트 인코딩 |
+| 검사와 비교 | JWT 헤더와 클레임, Unix 타임스탬프, 텍스트 Diff |
+| 생성 | UUID v4, ULID, SHA-256·Keccak-256 등 해시 |
+
+## 로컬에서 실행하기
+
+데스크톱 앱에는 macOS 14 이상을 사용하는 Apple Silicon Mac, Xcode Command Line Tools, Rust, Node.js 24 LTS가 필요합니다. 저장소 루트에서 실행합니다.
+
+```sh
+npm ci
+npm run tauri -- dev
+```
+
+로컬에서 실행할 앱 번들을 빌드하고 엽니다.
+
+```sh
+npm run tauri -- build --bundles app
+app="src-tauri/target/release/bundle/macos/ByteUnpack.app"
+codesign --force --sign - "$app"
+codesign --verify --strict "$app"
+open "$app"
+```
+
+터미널에서도 같은 도구를 쓸 수 있습니다.
+
+```sh
+printf 'abc' | cargo run --locked -q -p byteunpack-cli -- run base64 --mode encode
+# YWJj
+```
+
+## 인코더 검증 방법
+
+Rust Anything 5.1.0으로 Base64와 Hex 함수 4개를 독립적으로 작성한 Swift 기준 구현과 비교했습니다. 871건에서 결과가 일치했습니다. 고정 버전의 CLI를 `.tools/bin/rust-anything`에 설치하거나 `RUST_ANYTHING_BIN`에 절대 경로를 지정합니다. 검증에는 Rust 1.97 이상과 `swiftc`가 필요합니다.
+
+```sh
+cargo test --workspace --locked
+bash verification/check-encoding.sh
+```
+
+[Rust Anything 5.1.0](https://github.com/erkamyaman/rust-anything/releases/tag/v5.1.0)
+
+## 프로젝트 상태
+
+도구 9개를 담은 초기 빌드입니다. JWT 도구는 헤더와 클레임을 디코딩하고 서명은 미검증 상태로 표시합니다. DevUtils와의 비교 결과와 남은 확인 항목은 기능표에 정리했습니다. 번역은 README에 적용했으며 앱 화면은 영어입니다. [기능표](../devutils-coverage.md)
+
+## 라이선스
+
+ByteUnpack은 MIT 라이선스로 배포합니다. [MIT](../../LICENSE)

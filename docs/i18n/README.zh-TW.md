@@ -1,0 +1,58 @@
+# ByteUnpack
+
+[English](../../README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · **繁體中文** · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Português (Brasil)](README.pt-BR.md)
+
+適用於 macOS 的離線開發工具。貼上資料即可整理格式、查看權杖和 URL，或將資料轉成其他格式。Tauri 2 桌面應用程式和 CLI 共用同一套 Rust 核心。
+
+![ByteUnpack 並排顯示 JSON 輸入和格式化結果](../screenshots/byteunpack-json.jpg)
+
+| 功能 | 工具 |
+| --- | --- |
+| 格式化與轉換 | JSON 格式化、壓縮及驗證，Base64 文字，ASCII ↔ Hex，URL 剖析及百分比編碼 |
+| 檢視與比對 | JWT 標頭與宣告、Unix 時間戳記、文字差異 |
+| 產生 | UUID v4、ULID，以及 SHA-256、Keccak-256 等雜湊值 |
+
+## 在本機執行
+
+桌面應用程式需要執行 macOS 14 或更新版本的 Apple Silicon Mac，以及 Xcode Command Line Tools、Rust 和 Node.js 24 LTS。請在儲存庫根目錄執行。
+
+```sh
+npm ci
+npm run tauri -- dev
+```
+
+建置並開啟本機的應用程式套件。
+
+```sh
+npm run tauri -- build --bundles app
+app="src-tauri/target/release/bundle/macos/ByteUnpack.app"
+codesign --force --sign - "$app"
+codesign --verify --strict "$app"
+open "$app"
+```
+
+也可以在終端機使用相同的工具。
+
+```sh
+printf 'abc' | cargo run --locked -q -p byteunpack-cli -- run base64 --mode encode
+# YWJj
+```
+
+## 編碼函式的驗證方式
+
+使用 Rust Anything 5.1.0，將 4 個 Base64 和 Hex 函式與獨立撰寫的 Swift 參考實作比對，871 個案例的結果完全相同。將指定版本的 CLI 安裝到 `.tools/bin/rust-anything`，或將其絕對路徑設為 `RUST_ANYTHING_BIN`。驗證需要 Rust 1.97 或更新版本與 `swiftc`。
+
+```sh
+cargo test --workspace --locked
+bash verification/check-encoding.sh
+```
+
+[Rust Anything 5.1.0](https://github.com/erkamyaman/rust-anything/releases/tag/v5.1.0)
+
+## 專案狀態
+
+這是包含 9 個工具的早期版本。JWT 工具會解碼標頭和宣告，並將簽章標示為未驗證。功能清單記錄了與 DevUtils 的比對和待驗證項目。翻譯涵蓋 README，應用程式介面為英文。 [功能清單](../devutils-coverage.md)
+
+## 授權
+
+ByteUnpack 採用 MIT 授權。 [MIT](../../LICENSE)
