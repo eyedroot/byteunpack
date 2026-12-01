@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
+import {
+  defaultShortcuts,
+  normalizeShortcuts,
+  type ShortcutBindings,
+} from "./shortcuts";
+import { ShortcutSettings } from "./shortcut-settings";
 import "./preferences.css";
 
 export type Preferences = {
@@ -12,6 +18,7 @@ export type Preferences = {
   autoRun: boolean;
   layout: "horizontal" | "vertical" | "single";
   autoUpdate: boolean;
+  shortcuts: ShortcutBindings;
 };
 
 export const defaultPreferences: Preferences = {
@@ -23,6 +30,7 @@ export const defaultPreferences: Preferences = {
   autoRun: true,
   layout: "horizontal",
   autoUpdate: true,
+  shortcuts: defaultShortcuts,
 };
 
 const PREFERENCES_KEY = "byteunpack-preferences";
@@ -92,6 +100,7 @@ export function normalizePreferences(value: unknown): Preferences {
         ? source.autoRun
         : defaultPreferences.autoRun,
     layout,
+    shortcuts: normalizeShortcuts(source.shortcuts),
     autoUpdate:
       typeof source.autoUpdate === "boolean"
         ? source.autoUpdate
@@ -218,6 +227,9 @@ export function PreferencesWindow() {
   const { preferences, updatePreferences } = usePreferences();
   const resolvedTheme = useResolvedTheme(preferences.theme);
   const activePalette = paletteForTheme(preferences, resolvedTheme);
+  const [activePanel, setActivePanel] = useState<"general" | "shortcuts">(
+    "general",
+  );
   const [checking, setChecking] = useState(false);
   const [update, setUpdate] = useState<UpdateResult | null>(null);
   const [updateError, setUpdateError] = useState("");
@@ -258,237 +270,213 @@ export function PreferencesWindow() {
         </div>
       </header>
 
+      <nav className="preferences-nav" aria-label="Settings sections">
+        <button
+          type="button"
+          aria-current={activePanel === "general" ? "page" : undefined}
+          onClick={() => setActivePanel("general")}
+        >
+          General
+        </button>
+        <button
+          type="button"
+          aria-current={activePanel === "shortcuts" ? "page" : undefined}
+          onClick={() => setActivePanel("shortcuts")}
+        >
+          Keyboard shortcuts
+        </button>
+      </nav>
       <div className="preferences-content">
-        <section
-          className="preferences-section"
-          aria-labelledby="appearance-title"
-        >
-          <h2 id="appearance-title">Appearance</h2>
-          <label className="preferences-row">
-            <span>
-              <strong>Theme</strong>
-              <small>Follow macOS or choose a theme.</small>
-            </span>
-            <select
-              value={preferences.theme}
-              onChange={(event) =>
-                updatePreferences({
-                  theme: event.target.value as Preferences["theme"],
-                })
-              }
+        {activePanel === "general" ? (
+          <>
+            <section
+              className="preferences-section"
+              aria-labelledby="appearance-title"
             >
-              <option value="system">System</option>
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-            </select>
-          </label>
-          <label className="preferences-row">
-            <span>
-              <strong>Light theme</strong>
-              <small>Used when the appearance is light.</small>
-            </span>
-            <select
-              value={preferences.lightTheme}
-              onChange={(event) =>
-                updatePreferences({
-                  lightTheme: event.target.value as Preferences["lightTheme"],
-                })
-              }
-            >
-              <option value="paper">Paper</option>
-              <option value="glacier">Glacier</option>
-              <option value="sand">Sand</option>
-            </select>
-          </label>
-          <label className="preferences-row">
-            <span>
-              <strong>Dark theme</strong>
-              <small>Used when the appearance is dark.</small>
-            </span>
-            <select
-              value={preferences.darkTheme}
-              onChange={(event) =>
-                updatePreferences({
-                  darkTheme: event.target.value as Preferences["darkTheme"],
-                })
-              }
-            >
-              <option value="graphite">Graphite</option>
-              <option value="midnight">Midnight</option>
-              <option value="forest">Forest</option>
-            </select>
-          </label>
-          <label className="preferences-row">
-            <span>
-              <strong>Editor font</strong>
-              <small>Font used for inputs and results.</small>
-            </span>
-            <select
-              value={preferences.fontFamily}
-              onChange={(event) =>
-                updatePreferences({
-                  fontFamily: event.target.value as Preferences["fontFamily"],
-                })
-              }
-            >
-              <option value="system">System monospace</option>
-              <option value="menlo">Menlo</option>
-              <option value="monaco">Monaco</option>
-              <option value="courier">Courier</option>
-            </select>
-          </label>
-          <label className="preferences-row">
-            <span>
-              <strong>Editor font size</strong>
-              <small>10–24 points</small>
-            </span>
-            <input
-              className="preferences-number"
-              type="number"
-              min={10}
-              max={24}
-              step={1}
-              value={preferences.fontSize}
-              onChange={(event) => {
-                const value = event.currentTarget.valueAsNumber;
-                if (Number.isFinite(value))
-                  updatePreferences({ fontSize: value });
-              }}
-            />
-          </label>
-          <label className="preferences-row">
-            <span>
-              <strong>Editor layout</strong>
-              <small>Arrange input and output panes.</small>
-            </span>
-            <select
-              value={preferences.layout}
-              onChange={(event) =>
-                updatePreferences({
-                  layout: event.target.value as Preferences["layout"],
-                })
-              }
-            >
-              <option value="horizontal">Side by side</option>
-              <option value="vertical">Top and bottom</option>
-              <option value="single">Single pane</option>
-            </select>
-          </label>
-        </section>
+              <h2 id="appearance-title">Appearance</h2>
+              <label className="preferences-row">
+                <span>
+                  <strong>Theme</strong>
+                  <small>Follow macOS or choose a theme.</small>
+                </span>
+                <select
+                  value={preferences.theme}
+                  onChange={(event) =>
+                    updatePreferences({
+                      theme: event.target.value as Preferences["theme"],
+                    })
+                  }
+                >
+                  <option value="system">System</option>
+                  <option value="light">Light</option>
+                  <option value="dark">Dark</option>
+                </select>
+              </label>
+              <label className="preferences-row">
+                <span>
+                  <strong>Light theme</strong>
+                  <small>Used when the appearance is light.</small>
+                </span>
+                <select
+                  value={preferences.lightTheme}
+                  onChange={(event) =>
+                    updatePreferences({
+                      lightTheme: event.target
+                        .value as Preferences["lightTheme"],
+                    })
+                  }
+                >
+                  <option value="paper">Paper</option>
+                  <option value="glacier">Glacier</option>
+                  <option value="sand">Sand</option>
+                </select>
+              </label>
+              <label className="preferences-row">
+                <span>
+                  <strong>Dark theme</strong>
+                  <small>Used when the appearance is dark.</small>
+                </span>
+                <select
+                  value={preferences.darkTheme}
+                  onChange={(event) =>
+                    updatePreferences({
+                      darkTheme: event.target.value as Preferences["darkTheme"],
+                    })
+                  }
+                >
+                  <option value="graphite">Graphite</option>
+                  <option value="midnight">Midnight</option>
+                  <option value="forest">Forest</option>
+                </select>
+              </label>
+              <label className="preferences-row">
+                <span>
+                  <strong>Editor font</strong>
+                  <small>Font used for inputs and results.</small>
+                </span>
+                <select
+                  value={preferences.fontFamily}
+                  onChange={(event) =>
+                    updatePreferences({
+                      fontFamily: event.target
+                        .value as Preferences["fontFamily"],
+                    })
+                  }
+                >
+                  <option value="system">System monospace</option>
+                  <option value="menlo">Menlo</option>
+                  <option value="monaco">Monaco</option>
+                  <option value="courier">Courier</option>
+                </select>
+              </label>
+              <label className="preferences-row">
+                <span>
+                  <strong>Editor font size</strong>
+                  <small>10–24 points</small>
+                </span>
+                <input
+                  className="preferences-number"
+                  type="number"
+                  min={10}
+                  max={24}
+                  step={1}
+                  value={preferences.fontSize}
+                  onChange={(event) => {
+                    const value = event.currentTarget.valueAsNumber;
+                    if (Number.isFinite(value))
+                      updatePreferences({ fontSize: value });
+                  }}
+                />
+              </label>
+              <label className="preferences-row">
+                <span>
+                  <strong>Editor layout</strong>
+                  <small>Arrange input and output panes.</small>
+                </span>
+                <select
+                  value={preferences.layout}
+                  onChange={(event) =>
+                    updatePreferences({
+                      layout: event.target.value as Preferences["layout"],
+                    })
+                  }
+                >
+                  <option value="horizontal">Side by side</option>
+                  <option value="vertical">Top and bottom</option>
+                  <option value="single">Single pane</option>
+                </select>
+              </label>
+            </section>
 
-        <section
-          className="preferences-section"
-          aria-labelledby="behavior-title"
-        >
-          <h2 id="behavior-title">Behavior</h2>
-          <label className="preferences-row">
-            <span>
-              <strong>Run automatically</strong>
-              <small>Update results as you type.</small>
-            </span>
-            <input
-              type="checkbox"
-              checked={preferences.autoRun}
-              onChange={(event) =>
-                updatePreferences({ autoRun: event.target.checked })
-              }
-            />
-          </label>
-          <label className="preferences-row">
-            <span>
-              <strong>Check for updates automatically</strong>
-              <small>Check for a newer release once a day.</small>
-            </span>
-            <input
-              type="checkbox"
-              checked={preferences.autoUpdate}
-              onChange={(event) =>
-                updatePreferences({ autoUpdate: event.target.checked })
-              }
-            />
-          </label>
-          <div className="preferences-row">
-            <span>
-              <strong>Updates</strong>
-              <small aria-live="polite">
-                {updateError
-                  ? `Could not check for updates: ${updateError}`
-                  : update?.updateAvailable
-                    ? `Version ${update.latest} is available. You have ${update.current}.`
-                    : update && !update.latest
-                      ? `No published releases found. Current version: ${update.current}.`
-                      : update
-                        ? `You are up to date (${update.current}).`
-                        : "Check GitHub for the latest release."}
-              </small>
-            </span>
-            <div className="preferences-actions">
-              {update?.updateAvailable && update.releaseUrl && (
-                <button type="button" onClick={() => void openReleases()}>
-                  View release
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={checking}
-                onClick={() => void checkForUpdates()}
-              >
-                {checking ? "Checking…" : "Check now"}
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <section
-          className="preferences-section"
-          aria-labelledby="shortcuts-title"
-        >
-          <h2 id="shortcuts-title">Keyboard shortcuts</h2>
-          <div className="preferences-row">
-            <span>Open ByteUnpack</span>
-            <kbd>⌘ ⇧ U</kbd>
-          </div>
-          <div className="preferences-row">
-            <span>Find a tool</span>
-            <kbd>⌘ K</kbd>
-          </div>
-          <div className="preferences-row">
-            <span>Run tool</span>
-            <kbd>⌘ ↵</kbd>
-          </div>
-          <div className="preferences-row">
-            <span>Open settings</span>
-            <kbd>⌘ ,</kbd>
-          </div>
-          <div className="preferences-row">
-            <span>Find in the focused editor</span>
-            <kbd>⌘ F</kbd>
-          </div>
-          <div className="preferences-row">
-            <span>Paste input</span>
-            <kbd>⌘ ⇧ V</kbd>
-          </div>
-          <div className="preferences-row">
-            <span>Copy output</span>
-            <kbd>⌘ ⇧ C</kbd>
-          </div>
-          <div className="preferences-row">
-            <span>Save output</span>
-            <kbd>⌘ S</kbd>
-          </div>
-          <div className="preferences-row">
-            <span>Single pane</span>
-            <kbd>⌘ 1</kbd>
-          </div>
-          <div className="preferences-row">
-            <span>Side-by-side panes</span>
-            <kbd>⌘ 2</kbd>
-          </div>
-          <div className="preferences-row">
-            <span>Adjust or reset editor font size</span>
-            <kbd>⌘ + / − / 0</kbd>
-          </div>
-        </section>
+            <section
+              className="preferences-section"
+              aria-labelledby="behavior-title"
+            >
+              <h2 id="behavior-title">Behavior</h2>
+              <label className="preferences-row">
+                <span>
+                  <strong>Run automatically</strong>
+                  <small>Update results as you type.</small>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={preferences.autoRun}
+                  onChange={(event) =>
+                    updatePreferences({ autoRun: event.target.checked })
+                  }
+                />
+              </label>
+              <label className="preferences-row">
+                <span>
+                  <strong>Check for updates automatically</strong>
+                  <small>Check for a newer release once a day.</small>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={preferences.autoUpdate}
+                  onChange={(event) =>
+                    updatePreferences({ autoUpdate: event.target.checked })
+                  }
+                />
+              </label>
+              <div className="preferences-row">
+                <span>
+                  <strong>Updates</strong>
+                  <small aria-live="polite">
+                    {updateError
+                      ? `Could not check for updates: ${updateError}`
+                      : update?.updateAvailable
+                        ? `Version ${update.latest} is available. You have ${update.current}.`
+                        : update && !update.latest
+                          ? `No published releases found. Current version: ${update.current}.`
+                          : update
+                            ? `You are up to date (${update.current}).`
+                            : "Check GitHub for the latest release."}
+                  </small>
+                </span>
+                <div className="preferences-actions">
+                  {update?.updateAvailable && update.releaseUrl && (
+                    <button type="button" onClick={() => void openReleases()}>
+                      View release
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={checking}
+                    onClick={() => void checkForUpdates()}
+                  >
+                    {checking ? "Checking…" : "Check now"}
+                  </button>
+                </div>
+              </div>
+            </section>
+          </>
+        ) : (
+          <ShortcutSettings
+            shortcuts={preferences.shortcuts}
+            onChange={(shortcuts) => updatePreferences({ shortcuts })}
+          />
+        )}
       </div>
     </main>
   );

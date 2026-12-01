@@ -30,6 +30,25 @@ Crie uma aba com `⌘T` e dê dois cliques no nome para renomeá-la. Em **Compar
 
 ![Abas Before e After com JSON formatado e diferenças por linha](../screenshots/byteunpack-comparison.jpg)
 
+## Atalhos de teclado
+
+Abra os ajustes com `⌘,` e escolha **Keyboard shortcuts**. Clique no campo e pressione a combinação desejada. **Click to set** indica uma ação sem atalho. Pressione Escape para cancelar, use **Clear** ou Backspace para remover a atribuição ou selecione **Reset** para restaurar todos os padrões. Conflitos são indicados antes de salvar.
+
+![Painel de atalhos do teclado com o botão Reset](../screenshots/byteunpack-shortcuts.jpg)
+
+| Área | Atalhos padrão |
+| --- | --- |
+| Aplicativo | Abrir ByteUnpack (global) `⌘⇧U` · Buscar ferramentas e comandos `⌘K` · Abrir ajustes `⌘,` |
+| Ferramentas | Executar `⌘↵` · Abrir arquivo `⌘O` · Salvar saída `⌘S` · Colar entrada `⌘⇧V` · Copiar saída `⌘⇧C` |
+| Abas | Nova `⌘T` · Fechar a atual `⌘W` · Anterior `⌘⇧[` · Seguinte `⌘⇧]` |
+| Busca no editor | Buscar `⌘F` · Próximo resultado `⌘G` · Resultado anterior `⌘⇧G` |
+| Layout | Painel único `⌘1` · Lado a lado `⌘2` · Empilhado `⌘3` |
+| Tamanho do texto | Aumentar `⌘=` · Diminuir `⌘−` · Redefinir `⌘0` |
+
+Com os atalhos padrão de abas, `⌃⇧Tab` e `⌃Tab` também alternam para a aba anterior e seguinte.
+
+![Atalhos para abas, busca no editor e divisão da tela](../screenshots/byteunpack-shortcut-layout.jpg)
+
 | Função | Ferramentas |
 | --- | --- |
 | Formatação e conversão | Formatar, minificar e validar JSON, texto em Base64, ASCII ↔ Hex, análise de URL e codificação percentual |

@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { json } from "@codemirror/lang-json";
 import { EditorView } from "@codemirror/view";
 import CodeMirror from "@uiw/react-codemirror";
 import { ArrowLeftRight, X } from "lucide-react";
 import { editorThemes } from "./editor-theme";
+import { editorSearchKeys } from "./editor-search";
 import type { WorkspaceTab } from "./workspace-tabs";
 import "./tab-comparison.css";
 
@@ -44,6 +45,10 @@ export function TabComparison({
   theme,
   onExit,
   onLayoutChange,
+  swapButtonRef,
+  diffButtonRef,
+  swapHint,
+  diffHint,
 }: {
   tabs: WorkspaceTab[];
   activeId: string;
@@ -51,6 +56,10 @@ export function TabComparison({
   theme: "light" | "dark";
   onExit: () => void;
   onLayoutChange: (layout: "horizontal" | "vertical") => void;
+  swapButtonRef?: Ref<HTMLButtonElement>;
+  diffButtonRef?: Ref<HTMLButtonElement>;
+  swapHint?: string;
+  diffHint?: string;
 }) {
   const activeIndex = tabs.findIndex((tab) => tab.id === activeId);
   const [leftSelection, setLeftSelection] = useState<Selection>({
@@ -204,14 +213,15 @@ export function TabComparison({
               theme={editorThemes[theme]}
               extensions={
                 tab.toolId === "json"
-                  ? [json(), EditorView.lineWrapping]
-                  : [EditorView.lineWrapping]
+                  ? [json(), EditorView.lineWrapping, editorSearchKeys]
+                  : [EditorView.lineWrapping, editorSearchKeys]
               }
               editable={false}
               readOnly
               placeholder="Empty input"
               basicSetup={{
                 foldGutter: false,
+                searchKeymap: false,
                 highlightActiveLine: false,
                 highlightActiveLineGutter: false,
               }}
@@ -245,11 +255,22 @@ export function TabComparison({
               <option value="vertical">Top and bottom</option>
             </select>
           </label>
-          <button type="button" onClick={swap} title="Swap left and right">
+          <button
+            type="button"
+            ref={swapButtonRef}
+            onClick={swap}
+            title={
+              swapHint
+                ? `Swap left and right (${swapHint})`
+                : "Swap left and right"
+            }
+          >
             <ArrowLeftRight size={15} /> Swap
           </button>
           <button
             type="button"
+            ref={diffButtonRef}
+            title={diffHint ? `Toggle diff (${diffHint})` : undefined}
             onClick={() => setShowDiff((show) => !show)}
             aria-pressed={showDiff}
           >

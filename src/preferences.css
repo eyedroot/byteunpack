@@ -139,3 +139,138 @@
     flex-direction: column;
   }
 }
+
+.preferences-nav {
+  display: flex;
+  gap: 6px;
+  padding: 10px 36px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.preferences-nav button {
+  border: 0;
+  border-radius: 6px;
+  padding: 7px 10px;
+  color: var(--muted);
+  background: transparent;
+  font: inherit;
+}
+
+.preferences-nav button[aria-current="page"] {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.shortcut-settings {
+  padding-top: 22px;
+}
+
+.shortcut-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.shortcut-heading h2 {
+  font-size: 17px;
+  margin: 0;
+}
+
+.shortcut-heading p,
+.shortcut-instructions {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.shortcut-heading p {
+  margin: 6px 0 0;
+}
+
+.shortcut-heading button,
+.shortcut-controls button,
+.shortcut-controls input {
+  min-height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  background: var(--surface);
+  font: inherit;
+}
+
+.shortcut-heading button,
+.shortcut-controls button {
+  padding: 5px 10px;
+}
+
+.shortcut-feedback {
+  min-height: 18px;
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.shortcut-feedback[role="alert"] {
+  color: var(--error);
+}
+
+.shortcut-group {
+  margin-top: 20px;
+}
+
+.shortcut-group h3 {
+  color: var(--muted);
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  margin: 0 0 6px;
+}
+
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.shortcut-row label {
+  font-size: 13px;
+}
+
+.shortcut-row small {
+  color: var(--muted);
+  margin-left: 7px;
+}
+
+.shortcut-controls {
+  display: flex;
+  gap: 7px;
+}
+
+.shortcut-controls input {
+  width: 150px;
+  padding: 5px 9px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.shortcut-controls input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  cursor: text;
+}
+
+@media (max-width: 500px) {
+  .preferences-nav {
+    padding-left: 22px;
+    padding-right: 22px;
+  }
+
+  .shortcut-controls input {
+    width: 110px;
+  }
+}

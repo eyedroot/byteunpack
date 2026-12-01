@@ -30,6 +30,25 @@ Ouvrez un onglet avec `⌘T` et double-cliquez sur son nom pour le renommer. Dan
 
 ![Onglets Before et After avec le JSON formaté et les différences par ligne](../screenshots/byteunpack-comparison.jpg)
 
+## Raccourcis clavier
+
+Ouvrez les réglages avec `⌘,`, puis sélectionnez **Keyboard shortcuts**. Cliquez dans un champ et appuyez sur la combinaison souhaitée. **Click to set** signale une action sans raccourci. Appuyez sur Échap pour annuler la saisie, utilisez **Clear** ou Retour arrière pour retirer un raccourci, ou **Reset** pour rétablir tous les réglages d’origine. Les conflits sont signalés avant l’enregistrement.
+
+![Réglages des raccourcis clavier avec le bouton Reset](../screenshots/byteunpack-shortcuts.jpg)
+
+| Catégorie | Raccourcis par défaut |
+| --- | --- |
+| Application | Ouvrir ByteUnpack (global) `⌘⇧U` · Rechercher des outils et commandes `⌘K` · Ouvrir les réglages `⌘,` |
+| Outils | Exécuter `⌘↵` · Ouvrir un fichier `⌘O` · Enregistrer le résultat `⌘S` · Coller l’entrée `⌘⇧V` · Copier le résultat `⌘⇧C` |
+| Onglets | Nouveau `⌘T` · Fermer l’onglet courant `⌘W` · Précédent `⌘⇧[` · Suivant `⌘⇧]` |
+| Recherche dans l’éditeur | Rechercher `⌘F` · Résultat suivant `⌘G` · Résultat précédent `⌘⇧G` |
+| Disposition | Volet unique `⌘1` · Volets côte à côte `⌘2` · Volets superposés `⌘3` |
+| Taille du texte | Agrandir `⌘=` · Réduire `⌘−` · Rétablir `⌘0` |
+
+Avec les raccourcis d’onglets par défaut, `⌃⇧Tab` et `⌃Tab` ouvrent aussi l’onglet précédent et le suivant.
+
+![Raccourcis pour les onglets, la recherche et les volets](../screenshots/byteunpack-shortcut-layout.jpg)
+
 | Fonction | Outils |
 | --- | --- |
 | Mise en forme et conversion | Formater, minifier et valider le JSON, texte Base64, ASCII ↔ Hex, analyse d’URL et encodage en pourcentage |

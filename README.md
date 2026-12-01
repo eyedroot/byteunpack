@@ -16,9 +16,10 @@ Offline developer tools for macOS. Paste data to format it, inspect a token or U
 
 - **⌘K** finds tools and commands. **⌘,** opens the Settings window.
 - **⌘↵** runs the current tool. **⌘⇧V** pastes input, **⌘⇧C** copies output, and **⌘S** saves it.
-- **⌘1** switches to a single pane and **⌘2** switches to side-by-side panes. The layout selector also supports stacked panes. Drag the divider to resize the panes.
+- **⌘1** switches to a single pane, **⌘2** splits side by side, and **⌘3** stacks the panes. Drag the divider to resize the panes.
 - **⌘T** opens a new tab. Double-click a tab name to rename it. **Compare tabs** lets you choose a tab's input or output on each side and show a text diff. Tab contents stay in the current app session.
 - Settings includes theme, editor font and size, automatic execution, and GitHub Releases checks. Automatic checks can be disabled. Available updates open the Releases page.
+- **⌘⇧[** and **⌘⇧]** switch between tabs. In **Settings → Keyboard shortcuts**, click a field and press a key combination to change it. Use **Clear** to unassign a shortcut or **Reset** to restore the defaults.
 
 ![ByteUnpack settings with theme, editor font, layout, and update controls](docs/screenshots/byteunpack-settings.jpg)
 
@@ -43,6 +44,25 @@ In Settings (⌘,), choose System, Light, or Dark. System follows macOS and reme
 The example below compares the formatted JSON in the Before and After tabs. Each pane can show a different tab’s input or output. Use **Swap** to reverse the comparison and **Show diff** to see changed lines.
 
 ![Before and After tabs with their formatted JSON and a line diff](docs/screenshots/byteunpack-comparison.jpg)
+
+## Keyboard shortcuts
+
+Open **Settings → Keyboard shortcuts** with `⌘,`. Click a field and press the desired combination. **Click to set** marks an unassigned action. Press Escape to cancel recording, use **Clear** or Backspace to remove a binding, or choose **Reset** to restore all defaults. The panel flags conflicts before saving.
+
+![Keyboard shortcuts settings with the Reset button](docs/screenshots/byteunpack-shortcuts.jpg)
+
+| Area | Defaults |
+| --- | --- |
+| Application | Open ByteUnpack (global) `⌘⇧U` · Find tools and commands `⌘K` · Open settings `⌘,` |
+| Tools | Run `⌘↵` · Open file `⌘O` · Save output `⌘S` · Paste input `⌘⇧V` · Copy output `⌘⇧C` |
+| Tabs | New `⌘T` · Close `⌘W` · Previous `⌘⇧[` · Next `⌘⇧]` |
+| Editor search | Find `⌘F` · Next match `⌘G` · Previous match `⌘⇧G` |
+| Layout | Single pane `⌘1` · Side by side `⌘2` · Top and bottom `⌘3` |
+| Editor text size | Increase `⌘=` · Decrease `⌘−` · Reset `⌘0` |
+
+With the default tab bindings, `⌃⇧Tab` and `⌃Tab` also switch to the previous and next tabs.
+
+![Tab navigation, editor search, and split layout shortcuts](docs/screenshots/byteunpack-shortcut-layout.jpg)
 
 ## Run locally
 

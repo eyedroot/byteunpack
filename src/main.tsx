@@ -10,6 +10,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import CodeMirror from "@uiw/react-codemirror";
 import { json } from "@codemirror/lang-json";
+import { findNext, findPrevious, openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
 import {
   Check,
@@ -36,6 +37,13 @@ import {
   useResolvedTheme,
 } from "./preferences";
 import { editorThemes } from "./editor-theme";
+import { editorSearchKeys, focusedWorkspaceEditor } from "./editor-search";
+import {
+  displayShortcut,
+  findShortcutAction,
+  shortcutDefinitions,
+  type ShortcutAction,
+} from "./shortcuts";
 import { secondaryInput, ToolOptions, type Parameters } from "./tool-options";
 import { TabComparison } from "./tab-comparison";
 import {
@@ -90,7 +98,10 @@ function App() {
   const activePalette = paletteForTheme(preferences, theme);
   const update = useAutomaticUpdates(preferences.autoUpdate);
   const { autoRun, layout } = preferences;
-  const imagePicker = useRef<HTMLInputElement>(null);
+  const filePicker = useRef<HTMLInputElement>(null);
+  const renameButton = useRef<HTMLButtonElement>(null);
+  const swapButton = useRef<HTMLButtonElement>(null);
+  const diffButton = useRef<HTMLButtonElement>(null);
   const panes = useRef<HTMLDivElement>(null);
   const sequence = useRef(0);
   const search = useRef<HTMLInputElement>(null);
@@ -124,8 +135,8 @@ function App() {
 
   const language =
     selected.id === "json"
-      ? [json(), EditorView.lineWrapping]
-      : [EditorView.lineWrapping];
+      ? [json(), EditorView.lineWrapping, editorSearchKeys]
+      : [EditorView.lineWrapping, editorSearchKeys];
 
   const editTab = useCallback(
     (
@@ -343,6 +354,60 @@ function App() {
     [updatePreferences],
   );
 
+  function togglePalette() {
+    setPalette((open) => !open);
+    setQuery("");
+  }
+
+  function moveTab(step: number) {
+    const index = tabs.findIndex((tab) => tab.id === activeId);
+    switchWorkspaceTab(tabs[(index + step + tabs.length) % tabs.length].id);
+  }
+
+  function editorCommand(command: (editor: EditorView) => boolean) {
+    const editor = focusedWorkspaceEditor();
+    if (editor) command(editor);
+  }
+
+  const actions: Partial<Record<ShortcutAction, () => void>> = {
+    toolSearch: togglePalette,
+    settings: openSettings,
+    newTab: newWorkspaceTab,
+    closeTab: tabs.length > 1 ? () => closeWorkspaceTab(activeId) : undefined,
+    nextTab: tabs.length > 1 ? () => moveTab(1) : undefined,
+    previousTab: tabs.length > 1 ? () => moveTab(-1) : undefined,
+    renameTab: () => renameButton.current?.click(),
+    findInEditor: () => editorCommand(openSearchPanel),
+    findNext: () => editorCommand(findNext),
+    findPrevious: () => editorCommand(findPrevious),
+    runTool: !comparisonVisible ? () => void run() : undefined,
+    pasteInput: !comparisonVisible ? () => void paste() : undefined,
+    copyOutput: !comparisonVisible && output ? () => void copy() : undefined,
+    saveOutput: !comparisonVisible && output ? () => void save() : undefined,
+    openFile: !comparisonVisible
+      ? () => filePicker.current?.click()
+      : undefined,
+    singlePane: () => changeLayout("single"),
+    splitHorizontal: () => changeLayout("horizontal"),
+    splitVertical: () => changeLayout("vertical"),
+    compareTabs:
+      !comparisonVisible && tabs.length > 1 ? showComparison : undefined,
+    swapComparison: comparisonVisible
+      ? () => swapButton.current?.click()
+      : undefined,
+    toggleDiff: comparisonVisible
+      ? () => diffButton.current?.click()
+      : undefined,
+    increaseFont: () =>
+      updatePreferences({ fontSize: preferences.fontSize + 1 }),
+    decreaseFont: () =>
+      updatePreferences({ fontSize: preferences.fontSize - 1 }),
+    resetFont: () =>
+      updatePreferences({ fontSize: defaultPreferences.fontSize }),
+  };
+  const hint = (action: ShortcutAction) =>
+    displayShortcut(preferences.shortcuts[action]);
+
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.isComposing) return;
@@ -351,87 +416,31 @@ function App() {
         setSidebar(false);
         return;
       }
-      if (!event.metaKey && !event.ctrlKey) return;
-
-      const key = event.key.toLowerCase();
-      let action: (() => void) | undefined;
-      if (key === "k" && !event.shiftKey) {
-        action = () => {
-          setPalette((open) => !open);
-          setQuery("");
-        };
-      } else if (key === "t" && !event.shiftKey) {
-        action = newWorkspaceTab;
-      } else if (key === "w" && !event.shiftKey && tabs.length > 1) {
-        action = () => closeWorkspaceTab(activeId);
-      } else if (
-        event.shiftKey &&
-        ["BracketLeft", "BracketRight"].includes(event.code)
+      const id = findShortcutAction(preferences.shortcuts, event);
+      const action = id && actions[id];
+      if (!action) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (
+        !event.repeat ||
+        id === "increaseFont" ||
+        id === "decreaseFont" ||
+        id === "findNext" ||
+        id === "findPrevious"
       ) {
-        const index = tabs.findIndex((tab) => tab.id === activeId);
-        const step = event.code === "BracketLeft" ? -1 : 1;
-        action = () =>
-          switchWorkspaceTab(
-            tabs[(index + step + tabs.length) % tabs.length].id,
-          );
-      } else if (key === "enter" && !comparisonVisible) {
-        action = () => void run();
-      } else if (key === ",") {
-        action = openSettings;
-      } else if (key === "v" && event.shiftKey && !comparisonVisible) {
-        action = () => void paste();
-      } else if (
-        key === "c" &&
-        event.shiftKey &&
-        output &&
-        !comparisonVisible
-      ) {
-        action = () => void copy();
-      } else if (key === "s" && !comparisonVisible) {
-        action = () => void save();
-      } else if (key === "1" || key === "2") {
-        action = () => changeLayout(key === "1" ? "single" : "horizontal");
-      } else if (["=", "+", "-", "0"].includes(key)) {
-        action = () =>
-          updatePreferences({
-            fontSize:
-              key === "0"
-                ? defaultPreferences.fontSize
-                : preferences.fontSize + (key === "-" ? -1 : 1),
-          });
-      }
-      if (action) {
-        event.preventDefault();
-        event.stopPropagation();
         action();
       }
     }
-    // Take app shortcuts before the editor processes Enter or paste.
+    // Take app shortcuts before the focused editor processes the key.
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [
-    activeId,
-    changeLayout,
-    closeWorkspaceTab,
-    comparisonVisible,
-    copy,
-    newWorkspaceTab,
-    openSettings,
-    output,
-    paste,
-    preferences.fontSize,
-    run,
-    save,
-    switchWorkspaceTab,
-    tabs,
-    updatePreferences,
-  ]);
+  }, [actions, preferences.shortcuts]);
 
   function applyInput(value: string) {
     editTab({ input: value });
   }
 
-  function readImage(file: File) {
+  function readInputFile(file: File) {
     if (file.size > 12 * 1024 * 1024) {
       patchTab(activeId, { error: "Choose a file under 12 MB" });
       return;
@@ -478,8 +487,10 @@ function App() {
         )
           applyInput(reader.result.split(",")[1] ?? "");
       };
-    } else {
+    } else if (supportsImage) {
       reader.readAsDataURL(file);
+    } else {
+      reader.readAsText(file);
     }
   }
 
@@ -498,56 +509,18 @@ function App() {
   }
 
   const commandQuery = query.trim().toLowerCase();
-  const commands = [
-    { name: "Open settings", shortcut: "⌘ ,", action: openSettings },
-    { name: "New tab", shortcut: "⌘ T", action: newWorkspaceTab },
-    {
-      name: "Compare tabs",
-      action: showComparison,
-      disabled: tabs.length < 2 || comparisonVisible,
-    },
-    {
-      name: "Run selected tool",
-      shortcut: "⌘ ↵",
-      action: () => void run(),
-      disabled: comparisonVisible,
-    },
-    {
-      name: "Paste input",
-      shortcut: "⌘ ⇧ V",
-      action: () => void paste(),
-      disabled: comparisonVisible,
-    },
-    {
-      name: "Copy output",
-      shortcut: "⌘ ⇧ C",
-      action: () => void copy(),
-      disabled: !output || comparisonVisible,
-    },
-    {
-      name: "Save output",
-      shortcut: "⌘ S",
-      action: () => void save(),
-      disabled: !output || comparisonVisible,
-    },
-    {
-      name: "Split side by side",
-      shortcut: "⌘ 2",
-      action: () => changeLayout("horizontal"),
-    },
-    {
-      name: "Split vertically",
-      action: () => changeLayout("vertical"),
-    },
-    {
-      name: "Single pane",
-      shortcut: "⌘ 1",
-      action: () => changeLayout("single"),
-    },
-  ].filter(
-    (command) =>
-      !command.disabled && command.name.toLowerCase().includes(commandQuery),
-  );
+  const commands = shortcutDefinitions
+    .filter(
+      ({ id, label, scope }) =>
+        scope === "app" &&
+        actions[id] &&
+        label.toLowerCase().includes(commandQuery),
+    )
+    .map(({ id, label }) => ({
+      name: label,
+      shortcut: hint(id),
+      action: actions[id]!,
+    }));
 
   return (
     <div className="app-shell">
@@ -569,7 +542,7 @@ function App() {
           <button className="search-trigger" onClick={() => setPalette(true)}>
             <Search size={15} />
             <span>Find a tool</span>
-            <kbd>⌘ K</kbd>
+            {hint("toolSearch") && <kbd>{hint("toolSearch")}</kbd>}
           </button>
           <button
             className="icon-button"
@@ -583,7 +556,9 @@ function App() {
           <button
             className="icon-button"
             aria-label="Settings"
-            title="Settings (⌘,)"
+            title={
+              hint("settings") ? `Settings (${hint("settings")})` : "Settings"
+            }
             onClick={openSettings}
           >
             <Settings size={17} />
@@ -597,6 +572,10 @@ function App() {
         onSelect={switchWorkspaceTab}
         onClose={closeWorkspaceTab}
         onRename={renameTab}
+        renameButtonRef={renameButton}
+        newTabHint={hint("newTab")}
+        closeTabHint={hint("closeTab")}
+        renameTabHint={hint("renameTab")}
       />
       <div className="body">
         <aside className={`sidebar ${sidebar ? "open" : ""}`}>
@@ -639,6 +618,10 @@ function App() {
               layout={layout === "vertical" ? "vertical" : "horizontal"}
               onExit={() => setComparing(false)}
               onLayoutChange={changeLayout}
+              swapButtonRef={swapButton}
+              diffButtonRef={diffButton}
+              swapHint={hint("swapComparison")}
+              diffHint={hint("toggleDiff")}
             />
           ) : (
             <>
@@ -791,30 +774,33 @@ function App() {
                         {selected.id === "diff" ? "ORIGINAL" : "INPUT"}
                       </div>
                       <div className="pane-actions">
-                        {supportsImage && (
-                          <>
-                            <input
-                              ref={imagePicker}
-                              type="file"
-                              hidden
-                              accept={
-                                selectedId === "x509"
-                                  ? ".pem,.cer,.crt,.der"
-                                  : "image/png,image/jpeg,image/gif,image/webp"
-                              }
-                              onChange={(event) => {
-                                const file = event.target.files?.[0];
-                                if (file) readImage(file);
-                                event.target.value = "";
-                              }}
-                            />
-                            <button
-                              onClick={() => imagePicker.current?.click()}
-                            >
-                              Open file
-                            </button>
-                          </>
-                        )}
+                        <input
+                          ref={filePicker}
+                          type="file"
+                          hidden
+                          accept={
+                            selectedId === "x509"
+                              ? ".pem,.cer,.crt,.der"
+                              : supportsImage
+                                ? "image/png,image/jpeg,image/gif,image/webp"
+                                : undefined
+                          }
+                          onChange={(event) => {
+                            const file = event.target.files?.[0];
+                            if (file) readInputFile(file);
+                            event.target.value = "";
+                          }}
+                        />
+                        <button
+                          onClick={() => filePicker.current?.click()}
+                          title={
+                            hint("openFile")
+                              ? `Open file (${hint("openFile")})`
+                              : "Open file"
+                          }
+                        >
+                          Open file
+                        </button>
                         <button onClick={() => void paste()}>
                           <ClipboardPaste size={14} /> Paste
                         </button>
@@ -840,6 +826,7 @@ function App() {
                         placeholder={selected.placeholder}
                         basicSetup={{
                           foldGutter: false,
+                          searchKeymap: false,
                           highlightActiveLine: false,
                           highlightActiveLineGutter: false,
                         }}
@@ -930,6 +917,7 @@ function App() {
                           placeholder="Paste changed text"
                           basicSetup={{
                             foldGutter: false,
+                            searchKeymap: false,
                             highlightActiveLine: false,
                             highlightActiveLineGutter: false,
                           }}
@@ -956,6 +944,7 @@ function App() {
                           placeholder="Your result appears here"
                           basicSetup={{
                             foldGutter: false,
+                            searchKeymap: false,
                             highlightActiveLine: false,
                             highlightActiveLineGutter: false,
                           }}
@@ -1000,7 +989,8 @@ function App() {
                   </div>
                   <button className="run-button" onClick={() => void run()}>
                     <Play size={14} fill="currentColor" />{" "}
-                    {generating ? "Generate" : "Run"} <kbd>⌘ ↵</kbd>
+                    {generating ? "Generate" : "Run"}{" "}
+                    {hint("runTool") && <kbd>{hint("runTool")}</kbd>}
                   </button>
                 </div>
               </section>

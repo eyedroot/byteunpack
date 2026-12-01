@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type Ref,
 } from "react";
 import { Pencil, Plus, X } from "lucide-react";
 import type { Parameters } from "./tool-options";
@@ -153,6 +154,10 @@ type WorkspaceTabBarProps = {
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
   onRename: (id: string, name: string) => void;
+  renameButtonRef?: Ref<HTMLButtonElement>;
+  newTabHint?: string;
+  closeTabHint?: string;
+  renameTabHint?: string;
 };
 
 export function WorkspaceTabBar({
@@ -162,6 +167,10 @@ export function WorkspaceTabBar({
   onSelect,
   onClose,
   onRename,
+  renameButtonRef,
+  newTabHint,
+  closeTabHint,
+  renameTabHint,
 }: WorkspaceTabBarProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftName, setDraftName] = useState("");
@@ -256,7 +265,10 @@ export function WorkspaceTabBar({
               <button
                 className="workspace-tab-action"
                 aria-label={`Rename ${tab.name}`}
-                title="Rename tab"
+                ref={renameButtonRef}
+                title={
+                  renameTabHint ? `Rename tab (${renameTabHint})` : "Rename tab"
+                }
                 onClick={() => beginRename(tab)}
               >
                 <Pencil size={13} />
@@ -266,7 +278,9 @@ export function WorkspaceTabBar({
               <button
                 className="workspace-tab-action"
                 aria-label={`Close ${tab.name}`}
-                title="Close tab"
+                title={
+                  closeTabHint ? `Close tab (${closeTabHint})` : "Close tab"
+                }
                 onClick={() => onClose(tab.id)}
               >
                 <X size={14} />
@@ -278,7 +292,7 @@ export function WorkspaceTabBar({
       <button
         className="workspace-add-tab"
         aria-label="New tab"
-        title="New tab"
+        title={newTabHint ? `New tab (${newTabHint})` : "New tab"}
         onClick={onAdd}
       >
         <Plus size={16} />

@@ -30,6 +30,25 @@ Abre una pestaña con `⌘T` y haz doble clic en su nombre para cambiarlo. En **
 
 ![Pestañas Before y After con JSON formateado y diferencias por línea](../screenshots/byteunpack-comparison.jpg)
 
+## Atajos de teclado
+
+Pulsa `⌘,` y abre **Keyboard shortcuts** en los ajustes. Haz clic en un campo y pulsa la combinación deseada. **Click to set** indica que la acción no tiene un atajo asignado. Pulsa Escape para cancelar, usa **Clear** o Retroceso para quitar un atajo, o **Reset** para restaurar todos los valores predeterminados. Los conflictos se indican antes de guardar.
+
+![Panel de atajos de teclado con el botón Reset](../screenshots/byteunpack-shortcuts.jpg)
+
+| Área | Atajos predeterminados |
+| --- | --- |
+| Aplicación | Abrir ByteUnpack (global) `⌘⇧U` · Buscar herramientas y comandos `⌘K` · Abrir ajustes `⌘,` |
+| Herramientas | Ejecutar `⌘↵` · Abrir archivo `⌘O` · Guardar salida `⌘S` · Pegar entrada `⌘⇧V` · Copiar salida `⌘⇧C` |
+| Pestañas | Nueva `⌘T` · Cerrar la actual `⌘W` · Anterior `⌘⇧[` · Siguiente `⌘⇧]` |
+| Búsqueda en el editor | Buscar `⌘F` · Coincidencia siguiente `⌘G` · Coincidencia anterior `⌘⇧G` |
+| Diseño | Un panel `⌘1` · Paneles en paralelo `⌘2` · Paneles apilados `⌘3` |
+| Tamaño del texto | Aumentar `⌘=` · Reducir `⌘−` · Restablecer `⌘0` |
+
+Con los atajos de pestañas predeterminados, `⌃⇧Tab` y `⌃Tab` también llevan a la pestaña anterior y siguiente.
+
+![Atajos de pestañas, búsqueda y pantalla dividida](../screenshots/byteunpack-shortcut-layout.jpg)
+
 | Función | Herramientas |
 | --- | --- |
 | Formato y conversión | Formatear, minificar y validar JSON, Base64 para texto, ASCII ↔ hexadecimal, análisis de URL y codificación porcentual |

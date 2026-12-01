@@ -30,6 +30,25 @@ Wähle in den Einstellungen (⌘,) zwischen System, Light und Dark. System folgt
 
 ![Before und After mit formatiertem JSON und Zeilenunterschieden](../screenshots/byteunpack-comparison.jpg)
 
+## Tastenkürzel
+
+Öffne die Einstellungen mit `⌘,` und wähle **Keyboard shortcuts**. Klicke in ein Feld und drücke die gewünschte Tastenkombination. **Click to set** kennzeichnet eine unbelegte Aktion. Escape bricht die Eingabe ab, **Clear** oder die Rücktaste entfernt die Belegung, und **Reset** stellt alle Standardwerte wieder her. Konflikte werden vor dem Speichern angezeigt.
+
+![Tastenkürzel in den Einstellungen mit der Schaltfläche Reset](../screenshots/byteunpack-shortcuts.jpg)
+
+| Bereich | Standardtasten |
+| --- | --- |
+| App | ByteUnpack öffnen (global) `⌘⇧U` · Werkzeuge und Befehle suchen `⌘K` · Einstellungen öffnen `⌘,` |
+| Werkzeuge | Ausführen `⌘↵` · Datei öffnen `⌘O` · Ausgabe speichern `⌘S` · Eingabe einfügen `⌘⇧V` · Ausgabe kopieren `⌘⇧C` |
+| Tabs | Neu `⌘T` · Aktuellen schließen `⌘W` · Vorheriger `⌘⇧[` · Nächster `⌘⇧]` |
+| Editor-Suche | Suchen `⌘F` · Nächster Treffer `⌘G` · Vorheriger Treffer `⌘⇧G` |
+| Layout | Ein Bereich `⌘1` · Nebeneinander `⌘2` · Übereinander `⌘3` |
+| Schriftgröße im Editor | Vergrößern `⌘=` · Verkleinern `⌘−` · Zurücksetzen `⌘0` |
+
+Mit den Standardbelegungen wechseln auch `⌃⇧Tab` und `⌃Tab` zum vorherigen bzw. nächsten Tab.
+
+![Tastenkürzel für Tabs, Editor-Suche und geteilte Ansichten](../screenshots/byteunpack-shortcut-layout.jpg)
+
 | Funktion | Werkzeuge |
 | --- | --- |
 | Formatieren und konvertieren | JSON formatieren, minimieren und validieren, Text in Base64, ASCII ↔ Hex, URLs auslesen und prozentkodieren |
