@@ -8,6 +8,28 @@ macOS에서 오프라인으로 쓰는 개발 도구입니다. 데이터를 붙�
 
 ![테마, 편집기 글꼴, 분할 배치, 업데이트 확인을 설정하는 ByteUnpack 창](../screenshots/byteunpack-settings.jpg)
 
+## 테마
+
+설정(⌘,)에서 System, Light, Dark 중 하나를 고릅니다. System은 macOS의 화면 모드를 따르며 라이트와 다크 테마 선택을 각각 기억합니다.
+
+### 라이트
+
+| Paper | Glacier | Sand |
+| --- | --- | --- |
+| [![Paper](../screenshots/byteunpack-paper.jpg)](../screenshots/byteunpack-paper.jpg) | [![Glacier](../screenshots/byteunpack-glacier.jpg)](../screenshots/byteunpack-glacier.jpg) | [![Sand](../screenshots/byteunpack-sand.jpg)](../screenshots/byteunpack-sand.jpg) |
+
+### 다크
+
+| Graphite | Midnight | Forest |
+| --- | --- | --- |
+| [![Graphite](../screenshots/byteunpack-json.jpg)](../screenshots/byteunpack-json.jpg) | [![Midnight](../screenshots/byteunpack-midnight.jpg)](../screenshots/byteunpack-midnight.jpg) | [![Forest](../screenshots/byteunpack-forest.jpg)](../screenshots/byteunpack-forest.jpg) |
+
+## 탭 비교
+
+`⌘T`로 새 탭을 열고, 탭 이름을 더블클릭해 바꿀 수 있습니다. **Compare tabs**를 열면 양쪽에서 원하는 탭의 입력 원본이나 실행 결과를 고를 수 있습니다. **Swap**은 비교 순서를 바꾸고 **Show diff**는 달라진 줄을 보여줍니다. 탭 내용은 앱을 실행하는 동안 보관합니다.
+
+![Before와 After 탭의 JSON 결과와 변경 줄을 나란히 보는 화면](../screenshots/byteunpack-comparison.jpg)
+
 | 기능 | 도구 |
 | --- | --- |
 | 포맷과 변환 | JSON 포맷·압축·검증, Base64 텍스트, ASCII ↔ Hex, URL 파싱과 퍼센트 인코딩 |

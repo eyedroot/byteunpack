@@ -8,6 +8,28 @@ Des outils de développement hors ligne pour macOS. Collez des données pour les
 
 ![Réglages de ByteUnpack pour le thème, la police, la disposition et les mises à jour](../screenshots/byteunpack-settings.jpg)
 
+## Thèmes
+
+Dans les réglages (⌘,), choisissez System, Light ou Dark. System suit l’apparence de macOS et mémorise séparément les thèmes clair et sombre.
+
+### Clair
+
+| Paper | Glacier | Sand |
+| --- | --- | --- |
+| [![Paper](../screenshots/byteunpack-paper.jpg)](../screenshots/byteunpack-paper.jpg) | [![Glacier](../screenshots/byteunpack-glacier.jpg)](../screenshots/byteunpack-glacier.jpg) | [![Sand](../screenshots/byteunpack-sand.jpg)](../screenshots/byteunpack-sand.jpg) |
+
+### Sombre
+
+| Graphite | Midnight | Forest |
+| --- | --- | --- |
+| [![Graphite](../screenshots/byteunpack-json.jpg)](../screenshots/byteunpack-json.jpg) | [![Midnight](../screenshots/byteunpack-midnight.jpg)](../screenshots/byteunpack-midnight.jpg) | [![Forest](../screenshots/byteunpack-forest.jpg)](../screenshots/byteunpack-forest.jpg) |
+
+## Comparaison d’onglets
+
+Ouvrez un onglet avec `⌘T` et double-cliquez sur son nom pour le renommer. Dans **Compare tabs**, choisissez dans chaque volet l’onglet et son entrée ou sa sortie. **Swap** inverse l’ordre et **Show diff** affiche les lignes modifiées. Le contenu reste disponible pendant la session.
+
+![Onglets Before et After avec le JSON formaté et les différences par ligne](../screenshots/byteunpack-comparison.jpg)
+
 | Fonction | Outils |
 | --- | --- |
 | Mise en forme et conversion | Formater, minifier et valider le JSON, texte Base64, ASCII ↔ Hex, analyse d’URL et encodage en pourcentage |

@@ -5,6 +5,8 @@ import "./preferences.css";
 
 export type Preferences = {
   theme: "system" | "light" | "dark";
+  lightTheme: "paper" | "glacier" | "sand";
+  darkTheme: "graphite" | "midnight" | "forest";
   fontFamily: "system" | "menlo" | "monaco" | "courier";
   fontSize: number;
   autoRun: boolean;
@@ -14,6 +16,8 @@ export type Preferences = {
 
 export const defaultPreferences: Preferences = {
   theme: "system",
+  lightTheme: "paper",
+  darkTheme: "graphite",
   fontFamily: "system",
   fontSize: 13,
   autoRun: true,
@@ -47,12 +51,22 @@ function checkForNewRelease(): Promise<UpdateResult> {
   return pendingUpdateCheck;
 }
 
-function normalizePreferences(value: unknown): Preferences {
+export function normalizePreferences(value: unknown): Preferences {
   const source =
     value && typeof value === "object" ? (value as Partial<Preferences>) : {};
   const theme = ["system", "light", "dark"].includes(source.theme ?? "")
     ? source.theme!
     : defaultPreferences.theme;
+  const lightTheme = ["paper", "glacier", "sand"].includes(
+    source.lightTheme ?? "",
+  )
+    ? source.lightTheme!
+    : defaultPreferences.lightTheme;
+  const darkTheme = ["graphite", "midnight", "forest"].includes(
+    source.darkTheme ?? "",
+  )
+    ? source.darkTheme!
+    : defaultPreferences.darkTheme;
   const fontFamily = ["system", "menlo", "monaco", "courier"].includes(
     source.fontFamily ?? "",
   )
@@ -69,6 +83,8 @@ function normalizePreferences(value: unknown): Preferences {
       : defaultPreferences.fontSize;
   return {
     theme,
+    lightTheme,
+    darkTheme,
     fontFamily,
     fontSize,
     autoRun:
@@ -81,6 +97,15 @@ function normalizePreferences(value: unknown): Preferences {
         ? source.autoUpdate
         : defaultPreferences.autoUpdate,
   };
+}
+
+export function paletteForTheme(
+  preferences: Preferences,
+  resolvedTheme: "light" | "dark",
+): Preferences["lightTheme"] | Preferences["darkTheme"] {
+  return resolvedTheme === "light"
+    ? preferences.lightTheme
+    : preferences.darkTheme;
 }
 
 function readPreferences(): Preferences {
@@ -192,13 +217,15 @@ export function useAutomaticUpdates(enabled: boolean) {
 export function PreferencesWindow() {
   const { preferences, updatePreferences } = usePreferences();
   const resolvedTheme = useResolvedTheme(preferences.theme);
+  const activePalette = paletteForTheme(preferences, resolvedTheme);
   const [checking, setChecking] = useState(false);
   const [update, setUpdate] = useState<UpdateResult | null>(null);
   const [updateError, setUpdateError] = useState("");
 
   useEffect(() => {
     document.documentElement.dataset.theme = resolvedTheme;
-  }, [resolvedTheme]);
+    document.documentElement.dataset.palette = activePalette;
+  }, [resolvedTheme, activePalette]);
 
   async function checkForUpdates() {
     setChecking(true);
@@ -253,6 +280,42 @@ export function PreferencesWindow() {
               <option value="system">System</option>
               <option value="light">Light</option>
               <option value="dark">Dark</option>
+            </select>
+          </label>
+          <label className="preferences-row">
+            <span>
+              <strong>Light theme</strong>
+              <small>Used when the appearance is light.</small>
+            </span>
+            <select
+              value={preferences.lightTheme}
+              onChange={(event) =>
+                updatePreferences({
+                  lightTheme: event.target.value as Preferences["lightTheme"],
+                })
+              }
+            >
+              <option value="paper">Paper</option>
+              <option value="glacier">Glacier</option>
+              <option value="sand">Sand</option>
+            </select>
+          </label>
+          <label className="preferences-row">
+            <span>
+              <strong>Dark theme</strong>
+              <small>Used when the appearance is dark.</small>
+            </span>
+            <select
+              value={preferences.darkTheme}
+              onChange={(event) =>
+                updatePreferences({
+                  darkTheme: event.target.value as Preferences["darkTheme"],
+                })
+              }
+            >
+              <option value="graphite">Graphite</option>
+              <option value="midnight">Midnight</option>
+              <option value="forest">Forest</option>
             </select>
           </label>
           <label className="preferences-row">

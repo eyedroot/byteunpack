@@ -8,6 +8,28 @@
 
 ![ByteUnpack 設定視窗，提供主題、編輯器字型、版面配置及更新檢查選項](../screenshots/byteunpack-settings.jpg)
 
+## 主題
+
+在設定（⌘,）中可選擇 System、Light 或 Dark。System 會跟隨 macOS，並分別記住淺色和深色主題。
+
+### 淺色
+
+| Paper | Glacier | Sand |
+| --- | --- | --- |
+| [![Paper](../screenshots/byteunpack-paper.jpg)](../screenshots/byteunpack-paper.jpg) | [![Glacier](../screenshots/byteunpack-glacier.jpg)](../screenshots/byteunpack-glacier.jpg) | [![Sand](../screenshots/byteunpack-sand.jpg)](../screenshots/byteunpack-sand.jpg) |
+
+### 深色
+
+| Graphite | Midnight | Forest |
+| --- | --- | --- |
+| [![Graphite](../screenshots/byteunpack-json.jpg)](../screenshots/byteunpack-json.jpg) | [![Midnight](../screenshots/byteunpack-midnight.jpg)](../screenshots/byteunpack-midnight.jpg) | [![Forest](../screenshots/byteunpack-forest.jpg)](../screenshots/byteunpack-forest.jpg) |
+
+## 分頁比對
+
+按 `⌘T` 新增分頁，連按兩下分頁名稱即可重新命名。在 **Compare tabs** 中，兩側可分別選擇分頁及其輸入或輸出。按 **Swap** 可交換順序，按 **Show diff** 可查看變更的行。分頁內容會在應用程式執行期間保留。
+
+![並排顯示 Before 和 After 分頁的格式化 JSON 與文字差異](../screenshots/byteunpack-comparison.jpg)
+
 | 功能 | 工具 |
 | --- | --- |
 | 格式化與轉換 | JSON 格式化、壓縮及驗證，Base64 文字，ASCII ↔ Hex，URL 剖析及百分比編碼 |

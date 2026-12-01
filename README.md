@@ -17,9 +17,32 @@ Offline developer tools for macOS. Paste data to format it, inspect a token or U
 - **⌘K** finds tools and commands. **⌘,** opens the Settings window.
 - **⌘↵** runs the current tool. **⌘⇧V** pastes input, **⌘⇧C** copies output, and **⌘S** saves it.
 - **⌘1** switches to a single pane and **⌘2** switches to side-by-side panes. The layout selector also supports stacked panes. Drag the divider to resize the panes.
+- **⌘T** opens a new tab. Double-click a tab name to rename it. **Compare tabs** lets you choose a tab's input or output on each side and show a text diff. Tab contents stay in the current app session.
 - Settings includes theme, editor font and size, automatic execution, and GitHub Releases checks. Automatic checks can be disabled. Available updates open the Releases page.
 
 ![ByteUnpack settings with theme, editor font, layout, and update controls](docs/screenshots/byteunpack-settings.jpg)
+
+## Themes
+
+In Settings (⌘,), choose System, Light, or Dark. System follows macOS and remembers your light and dark presets separately.
+
+### Light
+
+| Paper | Glacier | Sand |
+| --- | --- | --- |
+| [![Paper](docs/screenshots/byteunpack-paper.jpg)](docs/screenshots/byteunpack-paper.jpg) | [![Glacier](docs/screenshots/byteunpack-glacier.jpg)](docs/screenshots/byteunpack-glacier.jpg) | [![Sand](docs/screenshots/byteunpack-sand.jpg)](docs/screenshots/byteunpack-sand.jpg) |
+
+### Dark
+
+| Graphite | Midnight | Forest |
+| --- | --- | --- |
+| [![Graphite](docs/screenshots/byteunpack-json.jpg)](docs/screenshots/byteunpack-json.jpg) | [![Midnight](docs/screenshots/byteunpack-midnight.jpg)](docs/screenshots/byteunpack-midnight.jpg) | [![Forest](docs/screenshots/byteunpack-forest.jpg)](docs/screenshots/byteunpack-forest.jpg) |
+
+## Tab comparison
+
+The example below compares the formatted JSON in the Before and After tabs. Each pane can show a different tab’s input or output. Use **Swap** to reverse the comparison and **Show diff** to see changed lines.
+
+![Before and After tabs with their formatted JSON and a line diff](docs/screenshots/byteunpack-comparison.jpg)
 
 ## Run locally
 

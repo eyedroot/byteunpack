@@ -8,6 +8,28 @@ Herramientas de desarrollo sin conexión para macOS. Pega datos para darles form
 
 ![Configuración de ByteUnpack con opciones de tema, fuente, diseño y actualizaciones](../screenshots/byteunpack-settings.jpg)
 
+## Temas
+
+En Ajustes (⌘,), elige System, Light o Dark. System sigue la apariencia de macOS y recuerda por separado los temas claro y oscuro.
+
+### Claro
+
+| Paper | Glacier | Sand |
+| --- | --- | --- |
+| [![Paper](../screenshots/byteunpack-paper.jpg)](../screenshots/byteunpack-paper.jpg) | [![Glacier](../screenshots/byteunpack-glacier.jpg)](../screenshots/byteunpack-glacier.jpg) | [![Sand](../screenshots/byteunpack-sand.jpg)](../screenshots/byteunpack-sand.jpg) |
+
+### Oscuro
+
+| Graphite | Midnight | Forest |
+| --- | --- | --- |
+| [![Graphite](../screenshots/byteunpack-json.jpg)](../screenshots/byteunpack-json.jpg) | [![Midnight](../screenshots/byteunpack-midnight.jpg)](../screenshots/byteunpack-midnight.jpg) | [![Forest](../screenshots/byteunpack-forest.jpg)](../screenshots/byteunpack-forest.jpg) |
+
+## Comparación de pestañas
+
+Abre una pestaña con `⌘T` y haz doble clic en su nombre para cambiarlo. En **Compare tabs**, elige la pestaña y su entrada o salida en cada panel. **Swap** invierte el orden y **Show diff** muestra las líneas que han cambiado. Las pestañas conservan sus datos durante la sesión.
+
+![Pestañas Before y After con JSON formateado y diferencias por línea](../screenshots/byteunpack-comparison.jpg)
+
 | Función | Herramientas |
 | --- | --- |
 | Formato y conversión | Formatear, minificar y validar JSON, Base64 para texto, ASCII ↔ hexadecimal, análisis de URL y codificación porcentual |

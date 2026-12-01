@@ -8,6 +8,28 @@ macOSでオフラインで使える開発ツールです。データを貼り付
 
 ![テーマ、エディターのフォント、画面配置、更新確認を設定するByteUnpackのウィンドウ](../screenshots/byteunpack-settings.jpg)
 
+## テーマ
+
+設定（⌘,）で System、Light、Dark を選べます。System は macOS の外観に従い、ライト用とダーク用のテーマを別々に記憶します。
+
+### ライト
+
+| Paper | Glacier | Sand |
+| --- | --- | --- |
+| [![Paper](../screenshots/byteunpack-paper.jpg)](../screenshots/byteunpack-paper.jpg) | [![Glacier](../screenshots/byteunpack-glacier.jpg)](../screenshots/byteunpack-glacier.jpg) | [![Sand](../screenshots/byteunpack-sand.jpg)](../screenshots/byteunpack-sand.jpg) |
+
+### ダーク
+
+| Graphite | Midnight | Forest |
+| --- | --- | --- |
+| [![Graphite](../screenshots/byteunpack-json.jpg)](../screenshots/byteunpack-json.jpg) | [![Midnight](../screenshots/byteunpack-midnight.jpg)](../screenshots/byteunpack-midnight.jpg) | [![Forest](../screenshots/byteunpack-forest.jpg)](../screenshots/byteunpack-forest.jpg) |
+
+## タブの比較
+
+`⌘T` でタブを追加し、名前をダブルクリックして変更できます。**Compare tabs** では左右それぞれに表示するタブと、入力または出力を選べます。**Swap** で表示順を入れ替え、**Show diff** で変更行を確認できます。タブの内容はアプリの起動中に保持されます。
+
+![Before と After のタブで整形した JSON と行差分を比較](../screenshots/byteunpack-comparison.jpg)
+
 | 機能 | ツール |
 | --- | --- |
 | 整形と変換 | JSONの整形・圧縮・検証、Base64テキスト、ASCII ↔ Hex、URL解析とパーセントエンコード |

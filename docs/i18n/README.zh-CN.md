@@ -8,6 +8,28 @@
 
 ![ByteUnpack 设置窗口，提供主题、编辑器字体、布局和更新检查选项](../screenshots/byteunpack-settings.jpg)
 
+## 主题
+
+在设置（⌘,）中可选择 System、Light 或 Dark。System 跟随 macOS，并分别记住浅色与深色主题。
+
+### 浅色
+
+| Paper | Glacier | Sand |
+| --- | --- | --- |
+| [![Paper](../screenshots/byteunpack-paper.jpg)](../screenshots/byteunpack-paper.jpg) | [![Glacier](../screenshots/byteunpack-glacier.jpg)](../screenshots/byteunpack-glacier.jpg) | [![Sand](../screenshots/byteunpack-sand.jpg)](../screenshots/byteunpack-sand.jpg) |
+
+### 深色
+
+| Graphite | Midnight | Forest |
+| --- | --- | --- |
+| [![Graphite](../screenshots/byteunpack-json.jpg)](../screenshots/byteunpack-json.jpg) | [![Midnight](../screenshots/byteunpack-midnight.jpg)](../screenshots/byteunpack-midnight.jpg) | [![Forest](../screenshots/byteunpack-forest.jpg)](../screenshots/byteunpack-forest.jpg) |
+
+## 标签页对比
+
+用 `⌘T` 新建标签页，双击标签页名称即可重命名。打开 **Compare tabs** 后，两侧可分别选择要查看的标签页及其输入或输出。使用 **Swap** 交换顺序，使用 **Show diff** 查看变化的行。标签页内容在本次应用运行期间保留。
+
+![并排显示 Before 和 After 标签页的格式化 JSON 及文本差异](../screenshots/byteunpack-comparison.jpg)
+
 | 功能 | 工具 |
 | --- | --- |
 | 格式化与转换 | JSON 格式化、压缩和校验，Base64 文本，ASCII ↔ Hex，URL 解析和百分号编码 |

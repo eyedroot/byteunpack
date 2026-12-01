@@ -1,0 +1,328 @@
+import { useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { json } from "@codemirror/lang-json";
+import { EditorView } from "@codemirror/view";
+import CodeMirror from "@uiw/react-codemirror";
+import { ArrowLeftRight, X } from "lucide-react";
+import { editorThemes } from "./editor-theme";
+import type { WorkspaceTab } from "./workspace-tabs";
+import "./tab-comparison.css";
+
+type Source = "input" | "output";
+type Selection = { tabId: string; source: Source };
+
+export function resolveComparison(
+  tabs: WorkspaceTab[],
+  activeId: string,
+  leftSelection: Selection,
+  rightSelection: Selection,
+): { left: Selection; right: Selection } | null {
+  if (tabs.length === 0) return null;
+  const active = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
+  const left = tabs.some((tab) => tab.id === leftSelection.tabId)
+    ? leftSelection
+    : { ...leftSelection, tabId: active.id };
+  const other = tabs.find((tab) => tab.id !== left.tabId) ?? active;
+  const right = tabs.some((tab) => tab.id === rightSelection.tabId)
+    ? rightSelection
+    : { ...rightSelection, tabId: other.id };
+  return { left, right };
+}
+
+export function comparisonValue(
+  tab: WorkspaceTab | undefined,
+  source: Source,
+): string | undefined {
+  if (!tab) return undefined;
+  return source === "input" ? tab.input : tab.output;
+}
+
+export function TabComparison({
+  tabs,
+  activeId,
+  layout,
+  theme,
+  onExit,
+  onLayoutChange,
+}: {
+  tabs: WorkspaceTab[];
+  activeId: string;
+  layout: "horizontal" | "vertical";
+  theme: "light" | "dark";
+  onExit: () => void;
+  onLayoutChange: (layout: "horizontal" | "vertical") => void;
+}) {
+  const activeIndex = tabs.findIndex((tab) => tab.id === activeId);
+  const [leftSelection, setLeftSelection] = useState<Selection>({
+    tabId: tabs[activeIndex > 0 ? activeIndex - 1 : 0]?.id ?? activeId,
+    source: "input",
+  });
+  const [rightSelection, setRightSelection] = useState<Selection>({
+    tabId: tabs[Math.max(1, activeIndex)]?.id ?? activeId,
+    source: "input",
+  });
+  const [split, setSplit] = useState(50);
+  const [showDiff, setShowDiff] = useState(false);
+  const [diff, setDiff] = useState("");
+  const [error, setError] = useState("");
+  const [running, setRunning] = useState(false);
+  const generation = useRef(0);
+  const panes = useRef<HTMLDivElement>(null);
+  const resolved = resolveComparison(
+    tabs,
+    activeId,
+    leftSelection,
+    rightSelection,
+  );
+  const leftTab = tabs.find((tab) => tab.id === resolved?.left.tabId);
+  const rightTab = tabs.find((tab) => tab.id === resolved?.right.tabId);
+  const leftValue = comparisonValue(leftTab, resolved?.left.source ?? "input");
+  const rightValue = comparisonValue(
+    rightTab,
+    resolved?.right.source ?? "input",
+  );
+
+  useEffect(() => {
+    if (!resolved) return;
+    setLeftSelection((current) =>
+      current.tabId === resolved.left.tabId ? current : resolved.left,
+    );
+    setRightSelection((current) =>
+      current.tabId === resolved.right.tabId ? current : resolved.right,
+    );
+  }, [resolved?.left.tabId, resolved?.right.tabId]);
+
+  useEffect(() => {
+    const request = ++generation.current;
+    if (!showDiff || leftValue === undefined || rightValue === undefined) {
+      setDiff("");
+      setError("");
+      setRunning(false);
+      return;
+    }
+    setRunning(true);
+    setError("");
+    const timer = window.setTimeout(() => {
+      void invoke<string>("run_tool", {
+        tool: "diff",
+        input: leftValue,
+        options: { mode: "compare", secondary: rightValue },
+      })
+        .then((result) => {
+          if (request === generation.current) setDiff(result);
+        })
+        .catch((reason) => {
+          if (request === generation.current) {
+            setDiff("");
+            setError(String(reason));
+          }
+        })
+        .finally(() => {
+          if (request === generation.current) setRunning(false);
+        });
+    }, 200);
+    return () => {
+      clearTimeout(timer);
+      generation.current += 1;
+    };
+  }, [leftValue, rightValue, showDiff]);
+
+  if (!resolved || !leftTab || !rightTab) return null;
+
+  function swap() {
+    if (!resolved) return;
+    setLeftSelection(resolved.right);
+    setRightSelection(resolved.left);
+  }
+
+  function moveSplit(event: React.PointerEvent<HTMLDivElement>) {
+    if (
+      !event.currentTarget.hasPointerCapture(event.pointerId) ||
+      !panes.current
+    )
+      return;
+    const bounds = panes.current.getBoundingClientRect();
+    const position =
+      layout === "vertical"
+        ? (event.clientY - bounds.top) / bounds.height
+        : (event.clientX - bounds.left) / bounds.width;
+    setSplit(Math.max(20, Math.min(80, position * 100)));
+  }
+
+  function pane(
+    side: "Left" | "Right",
+    selection: Selection,
+    tab: WorkspaceTab,
+    value: string | undefined,
+    setSelection: (selection: Selection) => void,
+  ) {
+    return (
+      <div className="pane comparison-pane">
+        <div className="comparison-pane-controls">
+          <label>
+            <span>{side} tab</span>
+            <select
+              aria-label={side + " tab"}
+              value={selection.tabId}
+              onChange={(event) =>
+                setSelection({ ...selection, tabId: event.target.value })
+              }
+            >
+              {tabs.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>{side} content</span>
+            <select
+              aria-label={side + " content"}
+              value={selection.source}
+              onChange={(event) =>
+                setSelection({
+                  ...selection,
+                  source: event.target.value as Source,
+                })
+              }
+            >
+              <option value="input">Input</option>
+              <option value="output">Output</option>
+            </select>
+          </label>
+        </div>
+        <div className="editor comparison-editor">
+          {value === undefined ? (
+            <p className="comparison-empty">
+              No output yet. Run this tab to compare its result.
+            </p>
+          ) : (
+            <CodeMirror
+              value={value}
+              height="100%"
+              theme={editorThemes[theme]}
+              extensions={
+                tab.toolId === "json"
+                  ? [json(), EditorView.lineWrapping]
+                  : [EditorView.lineWrapping]
+              }
+              editable={false}
+              readOnly
+              placeholder="Empty input"
+              basicSetup={{
+                foldGutter: false,
+                highlightActiveLine: false,
+                highlightActiveLineGutter: false,
+              }}
+            />
+          )}
+        </div>
+        {value !== undefined && (
+          <div className="pane-bottom">
+            {value.length.toLocaleString()} characters
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <section className="workbench tab-comparison" aria-label="Compare tabs">
+      <div className="comparison-toolbar">
+        <div className="comparison-toolbar-title">Compare tabs</div>
+        <div className="comparison-actions">
+          <label>
+            <span className="visually-hidden">Comparison layout</span>
+            <select
+              aria-label="Comparison layout"
+              value={layout}
+              onChange={(event) =>
+                onLayoutChange(event.target.value as "horizontal" | "vertical")
+              }
+            >
+              <option value="horizontal">Side by side</option>
+              <option value="vertical">Top and bottom</option>
+            </select>
+          </label>
+          <button type="button" onClick={swap} title="Swap left and right">
+            <ArrowLeftRight size={15} /> Swap
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowDiff((show) => !show)}
+            aria-pressed={showDiff}
+          >
+            {showDiff ? "Hide diff" : "Show diff"}
+          </button>
+          <button
+            type="button"
+            onClick={onExit}
+            aria-label="Close comparison"
+            title="Close comparison"
+          >
+            <X size={16} />
+          </button>
+        </div>
+      </div>
+      <div
+        ref={panes}
+        className={`panes layout-${layout}`}
+        style={
+          {
+            "--split-first": `${split}fr`,
+            "--split-second": `${100 - split}fr`,
+          } as React.CSSProperties
+        }
+      >
+        {pane("Left", resolved.left, leftTab, leftValue, setLeftSelection)}
+        <div
+          className="split-handle"
+          role="separator"
+          tabIndex={0}
+          aria-label="Resize comparison panes"
+          aria-orientation={layout === "vertical" ? "horizontal" : "vertical"}
+          aria-valuemin={20}
+          aria-valuemax={80}
+          aria-valuenow={Math.round(split)}
+          onPointerDown={(event) => {
+            event.currentTarget.setPointerCapture(event.pointerId);
+            moveSplit(event);
+          }}
+          onPointerMove={moveSplit}
+          onKeyDown={(event) => {
+            const direction =
+              layout === "vertical"
+                ? ["ArrowUp", "ArrowDown"]
+                : ["ArrowLeft", "ArrowRight"];
+            const index = direction.indexOf(event.key);
+            if (index < 0) return;
+            event.preventDefault();
+            setSplit((current) =>
+              Math.max(20, Math.min(80, current + (index === 0 ? -5 : 5))),
+            );
+          }}
+        />
+        {pane("Right", resolved.right, rightTab, rightValue, setRightSelection)}
+      </div>
+      {showDiff && (
+        <div className="diff-result comparison-diff">
+          <div className="diff-head">
+            <span>DIFF RESULT</span>
+          </div>
+          {leftValue === undefined || rightValue === undefined ? (
+            <p>Run the selected tab to produce its output.</p>
+          ) : error ? (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          ) : running ? (
+            <p>Comparing…</p>
+          ) : (
+            <pre>{diff || "No differences"}</pre>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

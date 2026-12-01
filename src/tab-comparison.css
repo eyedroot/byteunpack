@@ -1,0 +1,100 @@
+.comparison-toolbar,
+.comparison-actions,
+.comparison-pane-controls,
+.comparison-pane-controls label {
+  display: flex;
+  align-items: center;
+}
+
+.comparison-toolbar {
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.comparison-toolbar-title {
+  color: var(--text);
+  font-weight: 650;
+}
+
+.comparison-actions {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.comparison-actions button,
+.comparison-actions select,
+.comparison-pane-controls select {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 6px 9px;
+  font: inherit;
+}
+
+.comparison-actions button:hover {
+  background: var(--hover);
+}
+
+.comparison-actions button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.comparison-pane-controls {
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.comparison-pane-controls label {
+  gap: 5px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.comparison-pane-controls select {
+  max-width: 180px;
+}
+
+.comparison-editor {
+  min-height: 120px;
+  background: var(--editor);
+}
+
+.comparison-empty {
+  color: var(--muted);
+  margin: 20px;
+}
+
+.comparison-diff {
+  max-height: 300px;
+  overflow: auto;
+}
+
+.comparison-diff p {
+  color: var(--muted);
+  margin: 14px 16px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

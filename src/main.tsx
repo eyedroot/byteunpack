@@ -17,6 +17,7 @@ import {
   ClipboardPaste,
   Copy,
   CornerDownLeft,
+  FileDiff,
   Menu,
   Moon,
   Play,
@@ -28,12 +29,20 @@ import {
 import { suggestedTools, tools, type Tool } from "./tools";
 import {
   defaultPreferences,
+  paletteForTheme,
   PreferencesWindow,
   useAutomaticUpdates,
   usePreferences,
   useResolvedTheme,
 } from "./preferences";
+import { editorThemes } from "./editor-theme";
 import { secondaryInput, ToolOptions, type Parameters } from "./tool-options";
+import { TabComparison } from "./tab-comparison";
+import {
+  useWorkspaceTabs,
+  WorkspaceTabBar,
+  type WorkspaceTab,
+} from "./workspace-tabs";
 import "./styles.css";
 
 const imageTypes: Record<string, string> = {
@@ -54,16 +63,23 @@ const previewHeader = `<!doctype html><meta charset="utf-8">
   pre{overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #999;padding:.3rem}</style>`;
 
 function App() {
-  const [selectedId, setSelectedId] = useState("json");
-  const [mode, setMode] = useState("format");
-  const [input, setInput] = useState("");
-  const [secondary, setSecondary] = useState("");
-  const [parameters, setParameters] = useState<Parameters>({});
+  const { tabs, activeTab, addTab, selectTab, closeTab, renameTab, patchTab } =
+    useWorkspaceTabs();
+  const {
+    id: activeId,
+    toolId: selectedId,
+    mode,
+    input,
+    secondary,
+    parameters,
+    error,
+  } = activeTab;
+  const output = activeTab.output ?? "";
+  const [comparing, setComparing] = useState(false);
+  const comparisonVisible = comparing && tabs.length > 1;
   const [split, setSplit] = useState(50);
   const [visiblePane, setVisiblePane] = useState<"input" | "output">("input");
   const [saved, setSaved] = useState(false);
-  const [output, setOutput] = useState("");
-  const [error, setError] = useState("");
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [palette, setPalette] = useState(false);
   const [query, setQuery] = useState("");
@@ -71,6 +87,7 @@ function App() {
   const [sidebar, setSidebar] = useState(false);
   const { preferences, updatePreferences } = usePreferences();
   const theme = useResolvedTheme(preferences.theme);
+  const activePalette = paletteForTheme(preferences, theme);
   const update = useAutomaticUpdates(preferences.autoUpdate);
   const { autoRun, layout } = preferences;
   const imagePicker = useRef<HTMLInputElement>(null);
@@ -110,41 +127,104 @@ function App() {
       ? [json(), EditorView.lineWrapping]
       : [EditorView.lineWrapping];
 
-  const choose = useCallback((tool: Tool, preferredMode?: string) => {
+  const editTab = useCallback(
+    (
+      patch: Partial<
+        Pick<
+          WorkspaceTab,
+          "toolId" | "mode" | "input" | "secondary" | "parameters"
+        >
+      >,
+    ) => {
+      sequence.current += 1;
+      patchTab(activeId, { ...patch, output: undefined, error: "" });
+      setSaved(false);
+      setCopied(false);
+    },
+    [activeId, patchTab],
+  );
+
+  const resetWorkspaceView = useCallback(() => {
     sequence.current += 1;
-    setSelectedId(tool.id);
-    setParameters({});
+    setComparing(false);
     setVisiblePane("input");
     setSaved(false);
-    setMode(preferredMode ?? tool.modes[0].value);
-    setOutput("");
-    setError("");
+    setCopied(false);
+    setSuggestions([]);
     setPalette(false);
     setQuery("");
-    setSidebar(false);
-    setSuggestions([]);
   }, []);
+
+  const newWorkspaceTab = useCallback(() => {
+    resetWorkspaceView();
+    addTab(selectedId, mode);
+  }, [addTab, resetWorkspaceView, selectedId, mode]);
+
+  const switchWorkspaceTab = useCallback(
+    (id: string) => {
+      if (id === activeId && !comparisonVisible) return;
+      resetWorkspaceView();
+      selectTab(id);
+    },
+    [activeId, comparisonVisible, resetWorkspaceView, selectTab],
+  );
+
+  const closeWorkspaceTab = useCallback(
+    (id: string) => {
+      if (tabs.length === 1) return;
+      if (activeId === id) resetWorkspaceView();
+      if (tabs.length === 2) setComparing(false);
+      closeTab(id);
+    },
+    [activeId, closeTab, resetWorkspaceView, tabs.length],
+  );
+
+  const showComparison = useCallback(() => {
+    if (tabs.length < 2) return;
+    setComparing(true);
+    setPalette(false);
+    setQuery("");
+  }, [tabs.length]);
+
+  const choose = useCallback(
+    (tool: Tool, preferredMode?: string) => {
+      editTab({
+        toolId: tool.id,
+        mode: preferredMode ?? tool.modes[0].value,
+        parameters: {},
+      });
+      setComparing(false);
+      setVisiblePane("input");
+      setPalette(false);
+      setQuery("");
+      setSidebar(false);
+      setSuggestions([]);
+    },
+    [editTab],
+  );
 
   const run = useCallback(async () => {
     const current = ++sequence.current;
-    setError("");
+    patchTab(activeId, { error: "" });
     try {
       const result = await invoke<string>("run_tool", {
         tool: selectedId,
         input,
         options: { mode, secondary: auxiliary },
       });
-      if (current === sequence.current) setOutput(result);
+      if (current === sequence.current) {
+        patchTab(activeId, { output: result });
+      }
     } catch (reason) {
       if (current === sequence.current) {
-        setOutput("");
-        setError(String(reason));
+        patchTab(activeId, { output: undefined, error: String(reason) });
       }
     }
-  }, [selectedId, input, auxiliary, mode]);
+  }, [activeId, patchTab, selectedId, input, auxiliary, mode]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.palette = activePalette;
     document.documentElement.style.setProperty(
       "--editor-font",
       editorFonts[preferences.fontFamily],
@@ -153,32 +233,29 @@ function App() {
       "--editor-font-size",
       `${preferences.fontSize}px`,
     );
-  }, [theme, preferences.fontFamily, preferences.fontSize]);
+  }, [theme, activePalette, preferences.fontFamily, preferences.fontSize]);
 
   useEffect(() => {
     if (
+      comparisonVisible ||
+      activeTab.output !== undefined ||
       !autoRun ||
       generating ||
       missingRequiredOption ||
       (!input && (selectedId !== "diff" || !secondary)) ||
       input.length + secondary.length > 100_000
-    ) {
-      sequence.current += 1;
-      if (!input && (selectedId !== "diff" || !secondary) && !generating) {
-        setOutput("");
-        setError("");
-      }
+    )
       return;
-    }
+
+    const scheduled = sequence.current;
     const timer = window.setTimeout(() => {
-      void run();
+      if (scheduled === sequence.current) void run();
     }, 300);
-    return () => {
-      clearTimeout(timer);
-      sequence.current += 1;
-    };
+    return () => clearTimeout(timer);
   }, [
     run,
+    activeTab.output,
+    comparisonVisible,
     autoRun,
     generating,
     missingRequiredOption,
@@ -192,41 +269,54 @@ function App() {
   }, [palette]);
 
   const paste = useCallback(async () => {
+    const current = ++sequence.current;
     try {
       const value = await readText();
-      sequence.current += 1;
-      setInput(value);
-      setOutput("");
+      if (current !== sequence.current) return;
+      editTab({ input: value });
       setSuggestions(suggestedTools(value));
-      setError("");
     } catch (reason) {
-      setError(`Could not read clipboard: ${String(reason)}`);
+      if (current === sequence.current) {
+        patchTab(activeId, {
+          error: `Could not read clipboard: ${String(reason)}`,
+        });
+      }
     }
-  }, []);
+  }, [activeId, editTab, patchTab]);
+
   const copy = useCallback(async () => {
+    const current = sequence.current;
     try {
       await writeText(output);
+      if (current !== sequence.current) return;
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
+      window.setTimeout(() => {
+        if (current === sequence.current) setCopied(false);
+      }, 1600);
     } catch (reason) {
-      setError(`Could not copy result: ${String(reason)}`);
+      if (current === sequence.current) {
+        patchTab(activeId, {
+          error: `Could not copy result: ${String(reason)}`,
+        });
+      }
     }
-  }, [output]);
+  }, [activeId, output, patchTab]);
+
   function changeMode(value: string) {
-    sequence.current += 1;
-    setMode(value);
-    if (selectedId === "jwt") setParameters({});
-    setSaved(false);
-    setOutput("");
-    setError("");
+    editTab(
+      selectedId === "jwt" ? { mode: value, parameters: {} } : { mode: value },
+    );
   }
 
   const openSettings = useCallback(() => {
-    void invoke("open_settings").catch((reason) => setError(String(reason)));
-  }, []);
+    void invoke("open_settings").catch((reason) =>
+      patchTab(activeId, { error: String(reason) }),
+    );
+  }, [activeId, patchTab]);
 
   const save = useCallback(async () => {
     if (!output) return;
+    const current = sequence.current;
     const extension = imageType
       ? imageTypes[imageType]
       : isPreview
@@ -238,11 +328,20 @@ function App() {
         filename: `byteunpack-${selectedId}.${extension}`,
         encoding: imageType ? "base64" : "utf8",
       });
-      setSaved(didSave);
+      if (current === sequence.current) setSaved(didSave);
     } catch (reason) {
-      setError(String(reason));
+      if (current === sequence.current)
+        patchTab(activeId, { error: String(reason) });
     }
-  }, [output, imageType, isPreview, selectedId]);
+  }, [activeId, patchTab, output, imageType, isPreview, selectedId]);
+
+  const changeLayout = useCallback(
+    (value: typeof layout) => {
+      if (value === "single") setComparing(false);
+      updatePreferences({ layout: value });
+    },
+    [updatePreferences],
+  );
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -261,19 +360,37 @@ function App() {
           setPalette((open) => !open);
           setQuery("");
         };
-      } else if (key === "enter") {
+      } else if (key === "t" && !event.shiftKey) {
+        action = newWorkspaceTab;
+      } else if (key === "w" && !event.shiftKey && tabs.length > 1) {
+        action = () => closeWorkspaceTab(activeId);
+      } else if (
+        event.shiftKey &&
+        ["BracketLeft", "BracketRight"].includes(event.code)
+      ) {
+        const index = tabs.findIndex((tab) => tab.id === activeId);
+        const step = event.code === "BracketLeft" ? -1 : 1;
+        action = () =>
+          switchWorkspaceTab(
+            tabs[(index + step + tabs.length) % tabs.length].id,
+          );
+      } else if (key === "enter" && !comparisonVisible) {
         action = () => void run();
       } else if (key === ",") {
         action = openSettings;
-      } else if (key === "v" && event.shiftKey) {
+      } else if (key === "v" && event.shiftKey && !comparisonVisible) {
         action = () => void paste();
-      } else if (key === "c" && event.shiftKey && output) {
+      } else if (
+        key === "c" &&
+        event.shiftKey &&
+        output &&
+        !comparisonVisible
+      ) {
         action = () => void copy();
-      } else if (key === "s") {
+      } else if (key === "s" && !comparisonVisible) {
         action = () => void save();
       } else if (key === "1" || key === "2") {
-        action = () =>
-          updatePreferences({ layout: key === "1" ? "single" : "horizontal" });
+        action = () => changeLayout(key === "1" ? "single" : "horizontal");
       } else if (["=", "+", "-", "0"].includes(key)) {
         action = () =>
           updatePreferences({
@@ -293,27 +410,30 @@ function App() {
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [
+    activeId,
+    changeLayout,
+    closeWorkspaceTab,
+    comparisonVisible,
     copy,
+    newWorkspaceTab,
     openSettings,
     output,
     paste,
     preferences.fontSize,
     run,
     save,
+    switchWorkspaceTab,
+    tabs,
     updatePreferences,
   ]);
 
   function applyInput(value: string) {
-    sequence.current += 1;
-    setInput(value);
-    setOutput("");
-    setError("");
-    setSaved(false);
+    editTab({ input: value });
   }
 
   function readImage(file: File) {
     if (file.size > 12 * 1024 * 1024) {
-      setError("Choose a file under 12 MB");
+      patchTab(activeId, { error: "Choose a file under 12 MB" });
       return;
     }
     const selectedAt = ++sequence.current;
@@ -323,7 +443,10 @@ function App() {
         return;
       applyInput(reader.result);
     };
-    reader.onerror = () => setError("Could not read the file");
+    reader.onerror = () => {
+      if (sequence.current === selectedAt)
+        patchTab(activeId, { error: "Could not read the file" });
+    };
     if (selectedId === "x509" && /\.(pem|crt|cer)$/i.test(file.name)) {
       reader.readAsArrayBuffer(file);
       reader.onload = () => {
@@ -377,33 +500,49 @@ function App() {
   const commandQuery = query.trim().toLowerCase();
   const commands = [
     { name: "Open settings", shortcut: "⌘ ,", action: openSettings },
-    { name: "Run selected tool", shortcut: "⌘ ↵", action: () => void run() },
-    { name: "Paste input", shortcut: "⌘ ⇧ V", action: () => void paste() },
+    { name: "New tab", shortcut: "⌘ T", action: newWorkspaceTab },
+    {
+      name: "Compare tabs",
+      action: showComparison,
+      disabled: tabs.length < 2 || comparisonVisible,
+    },
+    {
+      name: "Run selected tool",
+      shortcut: "⌘ ↵",
+      action: () => void run(),
+      disabled: comparisonVisible,
+    },
+    {
+      name: "Paste input",
+      shortcut: "⌘ ⇧ V",
+      action: () => void paste(),
+      disabled: comparisonVisible,
+    },
     {
       name: "Copy output",
       shortcut: "⌘ ⇧ C",
       action: () => void copy(),
-      disabled: !output,
+      disabled: !output || comparisonVisible,
     },
     {
       name: "Save output",
       shortcut: "⌘ S",
       action: () => void save(),
-      disabled: !output,
+      disabled: !output || comparisonVisible,
     },
     {
       name: "Split side by side",
       shortcut: "⌘ 2",
-      action: () => updatePreferences({ layout: "horizontal" }),
+      action: () => changeLayout("horizontal"),
     },
     {
       name: "Split vertically",
-      action: () => updatePreferences({ layout: "vertical" }),
+      action: () => changeLayout("vertical"),
     },
     {
       name: "Single pane",
       shortcut: "⌘ 1",
-      action: () => updatePreferences({ layout: "single" }),
+      action: () => changeLayout("single"),
     },
   ].filter(
     (command) =>
@@ -451,6 +590,14 @@ function App() {
           </button>
         </div>
       </header>
+      <WorkspaceTabBar
+        tabs={tabs}
+        activeId={activeId}
+        onAdd={newWorkspaceTab}
+        onSelect={switchWorkspaceTab}
+        onClose={closeWorkspaceTab}
+        onRename={renameTab}
+      />
       <div className="body">
         <aside className={`sidebar ${sidebar ? "open" : ""}`}>
           {[...new Set(tools.map((tool) => tool.group))].map((group) => (
@@ -478,365 +625,387 @@ function App() {
             Runs locally <span className="version">v0.1</span>
           </div>
         </aside>
-        <main className="main">
-          <div className="page-head">
-            <div>
-              <div className="heading-line">
-                <div className="tool-icon">
-                  <selected.icon size={23} />
-                </div>
-                <div>
-                  <h1>{selected.name}</h1>
-                  <p>{selected.description}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-          <section className="workbench">
-            <div className="toolbar">
-              {selected.modes.length > 5 ? (
-                <select
-                  className="mode-select"
-                  aria-label="Operation"
-                  value={mode}
-                  onChange={(event) => changeMode(event.target.value)}
-                >
-                  {selected.modes.map((item) => (
-                    <option key={item.value} value={item.value}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <div className="modes" role="group" aria-label="Operation">
-                  {selected.modes.map((item) => (
-                    <button
-                      key={item.value}
-                      className={mode === item.value ? "selected" : ""}
-                      aria-pressed={mode === item.value}
-                      onClick={() => changeMode(item.value)}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <select
-                className="mode-select layout-select"
-                aria-label="Editor layout"
-                value={layout}
-                onChange={(event) =>
-                  updatePreferences({
-                    layout: event.target.value as typeof layout,
-                  })
-                }
-              >
-                <option value="horizontal">Side by side</option>
-                <option value="vertical">Stacked</option>
-                <option value="single">Single pane</option>
-              </select>
-              <label className="auto-toggle">
-                <input
-                  type="checkbox"
-                  checked={autoRun}
-                  onChange={(event) =>
-                    updatePreferences({ autoRun: event.target.checked })
-                  }
-                />
-                <span className="switch" /> Auto run
-              </label>
-            </div>
-            <ToolOptions
-              tool={selectedId}
-              mode={mode}
-              values={parameters}
-              update={(key, value) => {
-                sequence.current += 1;
-                setParameters((current) => ({ ...current, [key]: value }));
-                setOutput("");
-                setError("");
-              }}
+        <main
+          className="main"
+          id="workspace-panel"
+          role="tabpanel"
+          aria-label={activeTab.name}
+        >
+          {comparisonVisible ? (
+            <TabComparison
+              tabs={tabs}
+              activeId={activeId}
+              theme={theme}
+              layout={layout === "vertical" ? "vertical" : "horizontal"}
+              onExit={() => setComparing(false)}
+              onLayoutChange={changeLayout}
             />
-            {suggestions.length > 0 && (
-              <div className="suggestions">
-                <span>Looks like</span>
-                {suggestions.map((id) => (
-                  <button
-                    key={id}
-                    onClick={() =>
-                      choose(
-                        tools.find((tool) => tool.id === id)!,
-                        ["base64", "base64-image", "qr"].includes(id)
-                          ? "decode"
-                          : undefined,
-                      )
+          ) : (
+            <>
+              <div className="page-head">
+                <div>
+                  <div className="heading-line">
+                    <div className="tool-icon">
+                      <selected.icon size={23} />
+                    </div>
+                    <div>
+                      <h1>{selected.name}</h1>
+                      <p>{selected.description}</p>
+                    </div>
+                  </div>
+                </div>
+                <button
+                  className="compare-tabs-button"
+                  disabled={tabs.length < 2}
+                  title={
+                    tabs.length < 2 ? "Open another tab to compare" : undefined
+                  }
+                  onClick={showComparison}
+                >
+                  <FileDiff size={16} /> Compare tabs
+                </button>
+              </div>
+              <section className="workbench">
+                <div className="toolbar">
+                  {selected.modes.length > 5 ? (
+                    <select
+                      className="mode-select"
+                      aria-label="Operation"
+                      value={mode}
+                      onChange={(event) => changeMode(event.target.value)}
+                    >
+                      {selected.modes.map((item) => (
+                        <option key={item.value} value={item.value}>
+                          {item.label}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <div className="modes" role="group" aria-label="Operation">
+                      {selected.modes.map((item) => (
+                        <button
+                          key={item.value}
+                          className={mode === item.value ? "selected" : ""}
+                          aria-pressed={mode === item.value}
+                          onClick={() => changeMode(item.value)}
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <select
+                    className="mode-select layout-select"
+                    aria-label="Editor layout"
+                    value={layout}
+                    onChange={(event) =>
+                      changeLayout(event.target.value as typeof layout)
                     }
                   >
-                    {tools.find((tool) => tool.id === id)?.name}
-                    <ChevronRight size={12} />
-                  </button>
-                ))}
-                <button
-                  className="suggest-close"
-                  aria-label="Dismiss suggestions"
-                  onClick={() => setSuggestions([])}
-                >
-                  <X size={14} />
-                </button>
-              </div>
-            )}
-            {layout === "single" && (
-              <div
-                className="single-pane-tabs"
-                role="group"
-                aria-label="Visible pane"
-              >
-                <button
-                  aria-pressed={visiblePane === "input"}
-                  onClick={() => setVisiblePane("input")}
-                >
-                  Input
-                </button>
-                <button
-                  aria-pressed={visiblePane === "output"}
-                  onClick={() => setVisiblePane("output")}
-                >
-                  {selected.id === "diff" ? "Changed" : "Output"}
-                </button>
-              </div>
-            )}
-            <div
-              className={`panes layout-${layout}`}
-              data-visible={visiblePane}
-              ref={panes}
-              style={
-                {
-                  "--split-first": `${split}fr`,
-                  "--split-second": `${100 - split}fr`,
-                } as React.CSSProperties
-              }
-            >
-              <div className="pane input-pane">
-                <div className="pane-title">
-                  <div>
-                    <span className="pane-dot input-dot" />
-                    {selected.id === "diff" ? "ORIGINAL" : "INPUT"}
-                  </div>
-                  <div className="pane-actions">
-                    {supportsImage && (
-                      <>
-                        <input
-                          ref={imagePicker}
-                          type="file"
-                          hidden
-                          accept={
-                            selectedId === "x509"
-                              ? ".pem,.cer,.crt,.der"
-                              : "image/png,image/jpeg,image/gif,image/webp"
-                          }
-                          onChange={(event) => {
-                            const file = event.target.files?.[0];
-                            if (file) readImage(file);
-                            event.target.value = "";
-                          }}
-                        />
-                        <button onClick={() => imagePicker.current?.click()}>
-                          Open file
-                        </button>
-                      </>
-                    )}
-                    <button onClick={() => void paste()}>
-                      <ClipboardPaste size={14} /> Paste
-                    </button>
+                    <option value="horizontal">Side by side</option>
+                    <option value="vertical">Stacked</option>
+                    <option value="single">Single pane</option>
+                  </select>
+                  <label className="auto-toggle">
+                    <input
+                      type="checkbox"
+                      checked={autoRun}
+                      onChange={(event) =>
+                        updatePreferences({ autoRun: event.target.checked })
+                      }
+                    />
+                    <span className="switch" /> Auto run
+                  </label>
+                </div>
+                <ToolOptions
+                  tool={selectedId}
+                  mode={mode}
+                  values={parameters}
+                  update={(key, value) => {
+                    editTab({ parameters: { ...parameters, [key]: value } });
+                  }}
+                />
+                {suggestions.length > 0 && (
+                  <div className="suggestions">
+                    <span>Looks like</span>
+                    {suggestions.map((id) => (
+                      <button
+                        key={id}
+                        onClick={() =>
+                          choose(
+                            tools.find((tool) => tool.id === id)!,
+                            ["base64", "base64-image", "qr"].includes(id)
+                              ? "decode"
+                              : undefined,
+                          )
+                        }
+                      >
+                        {tools.find((tool) => tool.id === id)?.name}
+                        <ChevronRight size={12} />
+                      </button>
+                    ))}
                     <button
-                      onClick={() => {
-                        sequence.current += 1;
-                        setInput("");
-                        setOutput("");
-                        setError("");
-                        setSuggestions([]);
-                      }}
-                      aria-label="Clear input"
+                      className="suggest-close"
+                      aria-label="Dismiss suggestions"
+                      onClick={() => setSuggestions([])}
                     >
                       <X size={14} />
                     </button>
                   </div>
-                </div>
-                <div className="editor">
-                  <CodeMirror
-                    value={input}
-                    height="100%"
-                    theme={theme}
-                    extensions={language}
-                    onChange={applyInput}
-                    placeholder={selected.placeholder}
-                    basicSetup={{
-                      foldGutter: false,
-                      highlightActiveLine: false,
-                      highlightActiveLineGutter: false,
-                    }}
-                  />
-                </div>
-                <div className="pane-bottom">
-                  {input.length.toLocaleString()} characters
-                </div>
-              </div>
-              {layout !== "single" && (
+                )}
+                {layout === "single" && (
+                  <div
+                    className="single-pane-tabs"
+                    role="group"
+                    aria-label="Visible pane"
+                  >
+                    <button
+                      aria-pressed={visiblePane === "input"}
+                      onClick={() => setVisiblePane("input")}
+                    >
+                      Input
+                    </button>
+                    <button
+                      aria-pressed={visiblePane === "output"}
+                      onClick={() => setVisiblePane("output")}
+                    >
+                      {selected.id === "diff" ? "Changed" : "Output"}
+                    </button>
+                  </div>
+                )}
                 <div
-                  className="split-handle"
-                  role="separator"
-                  tabIndex={0}
-                  aria-label="Resize editor panes"
-                  aria-orientation={
-                    layout === "vertical" ? "horizontal" : "vertical"
+                  className={`panes layout-${layout}`}
+                  data-visible={visiblePane}
+                  ref={panes}
+                  style={
+                    {
+                      "--split-first": `${split}fr`,
+                      "--split-second": `${100 - split}fr`,
+                    } as React.CSSProperties
                   }
-                  aria-valuemin={20}
-                  aria-valuemax={80}
-                  aria-valuenow={Math.round(split)}
-                  onPointerDown={(event) => {
-                    event.currentTarget.setPointerCapture(event.pointerId);
-                    moveSplit(event);
-                  }}
-                  onPointerMove={moveSplit}
-                  onKeyDown={(event) => {
-                    const direction =
-                      layout === "vertical"
-                        ? ["ArrowUp", "ArrowDown"]
-                        : ["ArrowLeft", "ArrowRight"];
-                    const index = direction.indexOf(event.key);
-                    if (index < 0) return;
-                    event.preventDefault();
-                    setSplit((current) =>
-                      Math.max(
-                        20,
-                        Math.min(80, current + (index === 0 ? -5 : 5)),
-                      ),
-                    );
-                  }}
-                />
-              )}
-              <div className="pane output-pane">
-                <div className="pane-title">
-                  <div>
-                    <span className="pane-dot output-dot" />
-                    {selected.id === "diff" ? "CHANGED" : "OUTPUT"}
-                  </div>
-                  <div className="pane-actions">
-                    {selected.id === "diff" ? (
-                      <button
-                        onClick={() => {
-                          sequence.current += 1;
-                          setSecondary("");
-                          setOutput("");
-                          setError("");
-                        }}
-                      >
-                        <X size={14} /> Clear
-                      </button>
-                    ) : (
-                      <>
-                        {output && (
-                          <button onClick={() => void save()}>
-                            {saved ? "Saved" : "Save"}
-                          </button>
+                >
+                  <div className="pane input-pane">
+                    <div className="pane-title">
+                      <div>
+                        <span className="pane-dot input-dot" />
+                        {selected.id === "diff" ? "ORIGINAL" : "INPUT"}
+                      </div>
+                      <div className="pane-actions">
+                        {supportsImage && (
+                          <>
+                            <input
+                              ref={imagePicker}
+                              type="file"
+                              hidden
+                              accept={
+                                selectedId === "x509"
+                                  ? ".pem,.cer,.crt,.der"
+                                  : "image/png,image/jpeg,image/gif,image/webp"
+                              }
+                              onChange={(event) => {
+                                const file = event.target.files?.[0];
+                                if (file) readImage(file);
+                                event.target.value = "";
+                              }}
+                            />
+                            <button
+                              onClick={() => imagePicker.current?.click()}
+                            >
+                              Open file
+                            </button>
+                          </>
                         )}
-                        <button onClick={() => void copy()} disabled={!output}>
-                          {copied ? <Check size={14} /> : <Copy size={14} />}{" "}
-                          {copied ? "Copied" : "Copy"}
+                        <button onClick={() => void paste()}>
+                          <ClipboardPaste size={14} /> Paste
                         </button>
-                      </>
-                    )}
-                  </div>
-                </div>
-                <div className="editor">
-                  {selected.id === "diff" ? (
-                    <CodeMirror
-                      value={secondary}
-                      height="100%"
-                      theme={theme}
-                      extensions={language}
-                      onChange={(value) => {
-                        sequence.current += 1;
-                        setSecondary(value);
-                        setOutput("");
-                        setError("");
-                      }}
-                      placeholder="Paste changed text"
-                      basicSetup={{
-                        foldGutter: false,
-                        highlightActiveLine: false,
-                        highlightActiveLineGutter: false,
-                      }}
-                    />
-                  ) : isPreview && output ? (
-                    <iframe
-                      className="tool-preview"
-                      title={selected.name}
-                      sandbox=""
-                      srcDoc={previewHeader + output}
-                    />
-                  ) : imageType ? (
-                    <div className="image-result">
-                      <img src={output} alt={selected.name + " result"} />
+                        <button
+                          onClick={() => {
+                            editTab({ input: "" });
+                            setSuggestions([]);
+                          }}
+                          aria-label="Clear input"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
                     </div>
-                  ) : (
-                    <CodeMirror
-                      value={output}
-                      height="100%"
-                      theme={theme}
-                      extensions={language}
-                      editable={false}
-                      placeholder="Your result appears here"
-                      basicSetup={{
-                        foldGutter: false,
-                        highlightActiveLine: false,
-                        highlightActiveLineGutter: false,
+                    <div className="editor">
+                      <CodeMirror
+                        key={`input-${activeId}`}
+                        value={input}
+                        height="100%"
+                        theme={editorThemes[theme]}
+                        extensions={language}
+                        onChange={applyInput}
+                        placeholder={selected.placeholder}
+                        basicSetup={{
+                          foldGutter: false,
+                          highlightActiveLine: false,
+                          highlightActiveLineGutter: false,
+                        }}
+                      />
+                    </div>
+                    <div className="pane-bottom">
+                      {input.length.toLocaleString()} characters
+                    </div>
+                  </div>
+                  {layout !== "single" && (
+                    <div
+                      className="split-handle"
+                      role="separator"
+                      tabIndex={0}
+                      aria-label="Resize editor panes"
+                      aria-orientation={
+                        layout === "vertical" ? "horizontal" : "vertical"
+                      }
+                      aria-valuemin={20}
+                      aria-valuemax={80}
+                      aria-valuenow={Math.round(split)}
+                      onPointerDown={(event) => {
+                        event.currentTarget.setPointerCapture(event.pointerId);
+                        moveSplit(event);
+                      }}
+                      onPointerMove={moveSplit}
+                      onKeyDown={(event) => {
+                        const direction =
+                          layout === "vertical"
+                            ? ["ArrowUp", "ArrowDown"]
+                            : ["ArrowLeft", "ArrowRight"];
+                        const index = direction.indexOf(event.key);
+                        if (index < 0) return;
+                        event.preventDefault();
+                        setSplit((current) =>
+                          Math.max(
+                            20,
+                            Math.min(80, current + (index === 0 ? -5 : 5)),
+                          ),
+                        );
                       }}
                     />
                   )}
+                  <div className="pane output-pane">
+                    <div className="pane-title">
+                      <div>
+                        <span className="pane-dot output-dot" />
+                        {selected.id === "diff" ? "CHANGED" : "OUTPUT"}
+                      </div>
+                      <div className="pane-actions">
+                        {selected.id === "diff" ? (
+                          <button onClick={() => editTab({ secondary: "" })}>
+                            <X size={14} /> Clear
+                          </button>
+                        ) : (
+                          <>
+                            {output && (
+                              <button onClick={() => void save()}>
+                                {saved ? "Saved" : "Save"}
+                              </button>
+                            )}
+                            <button
+                              onClick={() => void copy()}
+                              disabled={!output}
+                            >
+                              {copied ? (
+                                <Check size={14} />
+                              ) : (
+                                <Copy size={14} />
+                              )}{" "}
+                              {copied ? "Copied" : "Copy"}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    <div className="editor">
+                      {selected.id === "diff" ? (
+                        <CodeMirror
+                          key={`changed-${activeId}`}
+                          value={secondary}
+                          height="100%"
+                          theme={editorThemes[theme]}
+                          extensions={language}
+                          onChange={(value) => {
+                            editTab({ secondary: value });
+                          }}
+                          placeholder="Paste changed text"
+                          basicSetup={{
+                            foldGutter: false,
+                            highlightActiveLine: false,
+                            highlightActiveLineGutter: false,
+                          }}
+                        />
+                      ) : isPreview && output ? (
+                        <iframe
+                          className="tool-preview"
+                          title={selected.name}
+                          sandbox=""
+                          srcDoc={previewHeader + output}
+                        />
+                      ) : imageType ? (
+                        <div className="image-result">
+                          <img src={output} alt={selected.name + " result"} />
+                        </div>
+                      ) : (
+                        <CodeMirror
+                          key={`output-${activeId}`}
+                          value={output}
+                          height="100%"
+                          theme={editorThemes[theme]}
+                          extensions={language}
+                          editable={false}
+                          placeholder="Your result appears here"
+                          basicSetup={{
+                            foldGutter: false,
+                            highlightActiveLine: false,
+                            highlightActiveLineGutter: false,
+                          }}
+                        />
+                      )}
+                    </div>
+                    <div className="pane-bottom">
+                      {selected.id === "diff"
+                        ? `${secondary.length.toLocaleString()} characters`
+                        : output
+                          ? `${output.length.toLocaleString()} characters`
+                          : "Ready when you are"}
+                    </div>
+                  </div>
                 </div>
-                <div className="pane-bottom">
-                  {selected.id === "diff"
-                    ? `${secondary.length.toLocaleString()} characters`
-                    : output
-                      ? `${output.length.toLocaleString()} characters`
-                      : "Ready when you are"}
-                </div>
-              </div>
-            </div>
-            {selected.id === "diff" && output && (
-              <div className="diff-result">
-                <div className="diff-head">
-                  <span>DIFF RESULT</span>
-                  <button onClick={() => void copy()}>
-                    <Copy size={14} /> Copy
+                {selected.id === "diff" && output && (
+                  <div className="diff-result">
+                    <div className="diff-head">
+                      <span>DIFF RESULT</span>
+                      <button onClick={() => void copy()}>
+                        <Copy size={14} /> Copy
+                      </button>
+                    </div>
+                    <pre>{output}</pre>
+                  </div>
+                )}
+                {error && (
+                  <div className="error" role="alert">
+                    {error}
+                  </div>
+                )}
+                <div className="workbench-footer">
+                  <div>
+                    <span className="status-indicator" />{" "}
+                    {error
+                      ? "Check your input"
+                      : saved
+                        ? "Output saved"
+                        : input.length + secondary.length > 100_000
+                          ? "Large input. Press Run to process."
+                          : "All processing stays on this device"}
+                  </div>
+                  <button className="run-button" onClick={() => void run()}>
+                    <Play size={14} fill="currentColor" />{" "}
+                    {generating ? "Generate" : "Run"} <kbd>⌘ ↵</kbd>
                   </button>
                 </div>
-                <pre>{output}</pre>
-              </div>
-            )}
-            {error && (
-              <div className="error" role="alert">
-                {error}
-              </div>
-            )}
-            <div className="workbench-footer">
-              <div>
-                <span className="status-indicator" />{" "}
-                {error
-                  ? "Check your input"
-                  : saved
-                    ? "Output saved"
-                    : input.length + secondary.length > 100_000
-                      ? "Large input. Press Run to process."
-                      : "All processing stays on this device"}
-              </div>
-              <button className="run-button" onClick={() => void run()}>
-                <Play size={14} fill="currentColor" />{" "}
-                {generating ? "Generate" : "Run"} <kbd>⌘ ↵</kbd>
-              </button>
-            </div>
-          </section>
+              </section>
+            </>
+          )}
         </main>
       </div>
       {update?.updateAvailable && (
@@ -844,7 +1013,7 @@ function App() {
           className="update-pill"
           onClick={() =>
             void invoke("open_releases").catch((reason) =>
-              setError(String(reason)),
+              patchTab(activeId, { error: String(reason) }),
             )
           }
         >

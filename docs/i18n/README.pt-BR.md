@@ -8,6 +8,28 @@ Ferramentas de desenvolvimento offline para macOS. Cole dados para formatá-los,
 
 ![Configurações do ByteUnpack com tema, fonte, layout e verificação de atualizações](../screenshots/byteunpack-settings.jpg)
 
+## Temas
+
+Nos ajustes (⌘,), escolha System, Light ou Dark. System segue a aparência do macOS e guarda separadamente os temas claro e escuro.
+
+### Claro
+
+| Paper | Glacier | Sand |
+| --- | --- | --- |
+| [![Paper](../screenshots/byteunpack-paper.jpg)](../screenshots/byteunpack-paper.jpg) | [![Glacier](../screenshots/byteunpack-glacier.jpg)](../screenshots/byteunpack-glacier.jpg) | [![Sand](../screenshots/byteunpack-sand.jpg)](../screenshots/byteunpack-sand.jpg) |
+
+### Escuro
+
+| Graphite | Midnight | Forest |
+| --- | --- | --- |
+| [![Graphite](../screenshots/byteunpack-json.jpg)](../screenshots/byteunpack-json.jpg) | [![Midnight](../screenshots/byteunpack-midnight.jpg)](../screenshots/byteunpack-midnight.jpg) | [![Forest](../screenshots/byteunpack-forest.jpg)](../screenshots/byteunpack-forest.jpg) |
+
+## Comparação de abas
+
+Crie uma aba com `⌘T` e dê dois cliques no nome para renomeá-la. Em **Compare tabs**, escolha a aba e sua entrada ou saída em cada painel. **Swap** inverte a ordem e **Show diff** mostra as linhas alteradas. O conteúdo das abas fica disponível durante a sessão.
+
+![Abas Before e After com JSON formatado e diferenças por linha](../screenshots/byteunpack-comparison.jpg)
+
 | Função | Ferramentas |
 | --- | --- |
 | Formatação e conversão | Formatar, minificar e validar JSON, texto em Base64, ASCII ↔ Hex, análise de URL e codificação percentual |

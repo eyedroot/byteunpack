@@ -8,6 +8,28 @@ Offline-Entwicklerwerkzeuge für macOS. Füge Daten ein, um sie zu formatieren, 
 
 ![ByteUnpack-Einstellungen für Design, Schriftart, Layout und Updates](../screenshots/byteunpack-settings.jpg)
 
+## Designs
+
+Wähle in den Einstellungen (⌘,) zwischen System, Light und Dark. System folgt der macOS-Darstellung und merkt sich das helle und das dunkle Design getrennt.
+
+### Hell
+
+| Paper | Glacier | Sand |
+| --- | --- | --- |
+| [![Paper](../screenshots/byteunpack-paper.jpg)](../screenshots/byteunpack-paper.jpg) | [![Glacier](../screenshots/byteunpack-glacier.jpg)](../screenshots/byteunpack-glacier.jpg) | [![Sand](../screenshots/byteunpack-sand.jpg)](../screenshots/byteunpack-sand.jpg) |
+
+### Dunkel
+
+| Graphite | Midnight | Forest |
+| --- | --- | --- |
+| [![Graphite](../screenshots/byteunpack-json.jpg)](../screenshots/byteunpack-json.jpg) | [![Midnight](../screenshots/byteunpack-midnight.jpg)](../screenshots/byteunpack-midnight.jpg) | [![Forest](../screenshots/byteunpack-forest.jpg)](../screenshots/byteunpack-forest.jpg) |
+
+## Tabs vergleichen
+
+Öffne mit `⌘T` einen neuen Tab und benenne ihn per Doppelklick um. In **Compare tabs** kannst du für jeden Bereich einen Tab und dessen Eingabe oder Ausgabe auswählen. **Swap** tauscht die Reihenfolge, **Show diff** zeigt geänderte Zeilen. Die Inhalte bleiben während der laufenden Sitzung erhalten.
+
+![Before und After mit formatiertem JSON und Zeilenunterschieden](../screenshots/byteunpack-comparison.jpg)
+
 | Funktion | Werkzeuge |
 | --- | --- |
 | Formatieren und konvertieren | JSON formatieren, minimieren und validieren, Text in Base64, ASCII ↔ Hex, URLs auslesen und prozentkodieren |

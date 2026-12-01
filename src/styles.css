@@ -1,3 +1,5 @@
+@import "./themes.css";
+
 :root {
   font-family:
     Inter,
@@ -6,36 +8,6 @@
     "Segoe UI",
     sans-serif;
   font-synthesis: none;
-  --bg: #131519;
-  --surface: #191c21;
-  --sidebar: #17191e;
-  --panel: #1c2025;
-  --panel-alt: #1a1d22;
-  --line: #30343b;
-  --line-soft: #292d34;
-  --text: #e7e9ea;
-  --muted: #858c96;
-  --faint: #626a76;
-  --accent: #cae56d;
-  --accent-ink: #17200a;
-  --hover: #292d33;
-  --editor: #1c2025;
-}
-:root[data-theme="light"] {
-  --bg: #f6f6f3;
-  --surface: #fff;
-  --sidebar: #eeefeb;
-  --panel: #fff;
-  --panel-alt: #f8f9f6;
-  --line: #daddd5;
-  --line-soft: #e7e9e2;
-  --text: #202820;
-  --muted: #70796f;
-  --faint: #8c958a;
-  --accent: #657d29;
-  --accent-ink: #fff;
-  --hover: #e4e7de;
-  --editor: #fff;
 }
 * {
   box-sizing: border-box;
@@ -172,6 +144,7 @@ kbd {
   display: none;
 }
 .body {
+  position: relative;
   display: flex;
   flex: 1;
   min-height: 0;
@@ -264,7 +237,7 @@ kbd {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #91c46d;
+  background: var(--success);
   display: inline-block;
 }
 .version {
@@ -286,6 +259,23 @@ kbd {
   justify-content: space-between;
   align-items: end;
   margin-bottom: 28px;
+}
+
+.compare-tabs-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.compare-tabs-button:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--hover);
 }
 .breadcrumb {
   color: var(--faint);
@@ -412,7 +402,7 @@ p {
   display: grid;
   grid-template-columns: 1fr 1fr;
   min-height: 360px;
-  height: calc(100vh - 354px);
+  height: calc(100vh - 392px);
   max-height: 680px;
 }
 .pane {
@@ -440,7 +430,7 @@ p {
   border-radius: 2px;
 }
 .input-dot {
-  background: #88aaf5;
+  background: var(--input-marker);
 }
 .output-dot {
   background: var(--accent);
@@ -482,7 +472,7 @@ p {
     Consolas,
     "Liberation Mono",
     monospace;
-  background: transparent;
+  background: var(--editor);
 }
 .editor .cm-scroller {
   overflow: auto;
@@ -560,8 +550,8 @@ p {
   gap: 6px;
 }
 .error {
-  color: #f49491;
-  background: color-mix(in srgb, #f47770 8%, var(--panel));
+  color: var(--error);
+  background: color-mix(in srgb, var(--error) 8%, var(--panel));
   padding: 12px 16px;
   font-size: 12px;
   overflow-wrap: anywhere;
@@ -713,7 +703,7 @@ p {
   .sidebar {
     display: none;
     position: absolute;
-    top: 58px;
+    top: 0;
     bottom: 0;
     z-index: 3;
     width: 220px;
