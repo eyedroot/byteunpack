@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import {
@@ -8,12 +8,13 @@ import {
 } from "./shortcuts";
 import { ShortcutSettings } from "./shortcut-settings";
 import "./preferences.css";
+import { ThemePreview } from "./theme-preview";
 
 export type Preferences = {
   theme: "system" | "light" | "dark";
   lightTheme: "paper" | "glacier" | "sand";
   darkTheme: "graphite" | "midnight" | "forest";
-  fontFamily: "system" | "menlo" | "monaco" | "courier";
+  fontFamily: string;
   fontSize: number;
   autoRun: boolean;
   layout: "horizontal" | "vertical" | "single";
@@ -75,11 +76,12 @@ export function normalizePreferences(value: unknown): Preferences {
   )
     ? source.darkTheme!
     : defaultPreferences.darkTheme;
-  const fontFamily = ["system", "menlo", "monaco", "courier"].includes(
-    source.fontFamily ?? "",
-  )
-    ? source.fontFamily!
-    : defaultPreferences.fontFamily;
+  const fontFamily =
+    typeof source.fontFamily === "string" &&
+    source.fontFamily.trim() &&
+    !/[\u0000-\u001f\u007f]/.test(source.fontFamily)
+      ? source.fontFamily.trim()
+      : defaultPreferences.fontFamily;
   const layout = ["horizontal", "vertical", "single"].includes(
     source.layout ?? "",
   )
@@ -106,6 +108,116 @@ export function normalizePreferences(value: unknown): Preferences {
         ? source.autoUpdate
         : defaultPreferences.autoUpdate,
   };
+}
+
+export function editorFontCss(family: string): string {
+  const legacy: Record<string, string> = {
+    system: '"SFMono-Regular", Menlo, monospace',
+    menlo: '"Menlo", monospace',
+    monaco: '"Monaco", monospace',
+    courier: '"Courier New", monospace',
+  };
+  if (Object.hasOwn(legacy, family)) return legacy[family];
+  const escaped = family
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, '\\"');
+  return `"${escaped}", monospace`;
+}
+
+export function fontIsAvailable(
+  family: string,
+  measure: (family: string, fallback: string) => number,
+): boolean {
+  return ["monospace", "serif"].some(
+    (fallback) => measure(family, fallback) !== measure("", fallback),
+  );
+}
+
+function webViewFontAvailable(family: string): boolean {
+  const context = document.createElement("canvas").getContext("2d");
+  if (!context) return false;
+  const quoted = editorFontCss(family).replace(/, monospace$/, "");
+  return fontIsAvailable(quoted, (name, fallback) => {
+    context.font = `72px ${name ? name + ", " : ""}${fallback}`;
+    return context.measureText("mmmmmmWWWWWWiiiiii0123456789한글").width;
+  });
+}
+
+const maxFontBytes = 16 * 1024 * 1024;
+
+export function decodeFontBytes(encoded: string): Uint8Array<ArrayBuffer> {
+  if (encoded.length > Math.ceil(maxFontBytes / 3) * 4) {
+    throw new Error("Font file is too large");
+  }
+  const binary = atob(encoded);
+  if (binary.length > maxFontBytes) throw new Error("Font file is too large");
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index++) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes;
+}
+
+type FontStatus = "loading" | "ready" | "unavailable";
+
+export function useEditorFont(
+  family: string,
+  onStatusChange?: (status: FontStatus) => void,
+): string {
+  const [loadedFamily, setLoadedFamily] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    let addedFace: FontFace | undefined;
+    setLoadedFamily("");
+    if (family === "system") {
+      onStatusChange?.("ready");
+      return;
+    }
+    onStatusChange?.("loading");
+    const fontName =
+      (
+        { menlo: "Menlo", monaco: "Monaco", courier: "Courier New" } as Record<
+          string,
+          string
+        >
+      )[family] ?? family;
+    void (async () => {
+      try {
+        const data = await invoke<string | null>("installed_font_data", {
+          family: fontName,
+        });
+        if (cancelled) return;
+        if (!data) {
+          onStatusChange?.(
+            webViewFontAvailable(fontName) ? "ready" : "unavailable",
+          );
+          return;
+        }
+        const face = new FontFace("ByteUnpack Editor", decodeFontBytes(data));
+        await face.load();
+        if (cancelled) return;
+        document.fonts.add(face);
+        addedFace = face;
+        setLoadedFamily(family);
+        onStatusChange?.("ready");
+      } catch {
+        if (!cancelled)
+          onStatusChange?.(
+            webViewFontAvailable(fontName) ? "ready" : "unavailable",
+          );
+      }
+    })();
+    return () => {
+      cancelled = true;
+      if (addedFace) document.fonts.delete(addedFace);
+    };
+  }, [family, onStatusChange]);
+
+  return loadedFamily === family
+    ? '"ByteUnpack Editor", monospace'
+    : editorFontCss(family);
 }
 
 export function paletteForTheme(
@@ -169,6 +281,23 @@ export function usePreferences() {
   return { preferences, updatePreferences };
 }
 
+function resolveTheme(theme: Preferences["theme"], systemDark: boolean) {
+  return theme === "system" ? (systemDark ? "dark" : "light") : theme;
+}
+
+export function initializeWindowTheme() {
+  const preferences = readPreferences();
+  const theme = resolveTheme(
+    preferences.theme,
+    window.matchMedia("(prefers-color-scheme: dark)").matches,
+  );
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.dataset.palette = paletteForTheme(
+    preferences,
+    theme,
+  );
+}
+
 export function useResolvedTheme(
   theme: Preferences["theme"],
 ): "light" | "dark" {
@@ -183,7 +312,7 @@ export function useResolvedTheme(
     media.addEventListener("change", changed);
     return () => media.removeEventListener("change", changed);
   }, []);
-  return theme === "system" ? (systemDark ? "dark" : "light") : theme;
+  return resolveTheme(theme, systemDark);
 }
 
 export function useAutomaticUpdates(enabled: boolean) {
@@ -227,12 +356,45 @@ export function PreferencesWindow() {
   const { preferences, updatePreferences } = usePreferences();
   const resolvedTheme = useResolvedTheme(preferences.theme);
   const activePalette = paletteForTheme(preferences, resolvedTheme);
-  const [activePanel, setActivePanel] = useState<"general" | "shortcuts">(
-    "general",
-  );
+  const [activePanel, setActivePanel] = useState<
+    "appearance" | "behavior" | "shortcuts"
+  >("appearance");
   const [checking, setChecking] = useState(false);
   const [update, setUpdate] = useState<UpdateResult | null>(null);
   const [updateError, setUpdateError] = useState("");
+  const [installedFonts, setInstalledFonts] = useState<string[]>([
+    "Menlo",
+    "Monaco",
+    "Courier New",
+  ]);
+  const cancelFontEdit = useRef(false);
+  const [fontInput, setFontInput] = useState(
+    preferences.fontFamily === "system" ? "" : preferences.fontFamily,
+  );
+  const [fontStatus, setFontStatus] = useState<FontStatus>("ready");
+  const previewFont = useEditorFont(preferences.fontFamily, setFontStatus);
+
+  useEffect(() => {
+    let cancelled = false;
+    void invoke<string[]>("installed_font_families")
+      .then((families) => {
+        if (!cancelled) setInstalledFonts(families);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    setFontInput(
+      preferences.fontFamily === "system" ? "" : preferences.fontFamily,
+    );
+  }, [preferences.fontFamily]);
+
+  function saveFont(value: string) {
+    updatePreferences({ fontFamily: value.trim() || "system" });
+  }
 
   useEffect(() => {
     document.documentElement.dataset.theme = resolvedTheme;
@@ -270,25 +432,32 @@ export function PreferencesWindow() {
         </div>
       </header>
 
-      <nav className="preferences-nav" aria-label="Settings sections">
-        <button
-          type="button"
-          aria-current={activePanel === "general" ? "page" : undefined}
-          onClick={() => setActivePanel("general")}
-        >
-          General
-        </button>
-        <button
-          type="button"
-          aria-current={activePanel === "shortcuts" ? "page" : undefined}
-          onClick={() => setActivePanel("shortcuts")}
-        >
-          Keyboard shortcuts
-        </button>
-      </nav>
-      <div className="preferences-content">
-        {activePanel === "general" ? (
-          <>
+      <div className="preferences-layout">
+        <nav className="preferences-nav" aria-label="Settings sections">
+          <button
+            type="button"
+            aria-current={activePanel === "appearance" ? "page" : undefined}
+            onClick={() => setActivePanel("appearance")}
+          >
+            Appearance
+          </button>
+          <button
+            type="button"
+            aria-current={activePanel === "behavior" ? "page" : undefined}
+            onClick={() => setActivePanel("behavior")}
+          >
+            General
+          </button>
+          <button
+            type="button"
+            aria-current={activePanel === "shortcuts" ? "page" : undefined}
+            onClick={() => setActivePanel("shortcuts")}
+          >
+            Keyboard shortcuts
+          </button>
+        </nav>
+        <div className="preferences-content">
+          {activePanel === "appearance" ? (
             <section
               className="preferences-section"
               aria-labelledby="appearance-title"
@@ -312,63 +481,78 @@ export function PreferencesWindow() {
                   <option value="dark">Dark</option>
                 </select>
               </label>
-              <label className="preferences-row">
+              <ThemePreview
+                lightTheme={preferences.lightTheme}
+                darkTheme={preferences.darkTheme}
+                onChange={(patch) => updatePreferences(patch)}
+              />
+              <div className="preferences-row preferences-font-row">
                 <span>
-                  <strong>Light theme</strong>
-                  <small>Used when the appearance is light.</small>
+                  <strong>
+                    <label htmlFor="editor-font">Editor font</label>
+                  </strong>
+                  <small>
+                    Choose an installed font or enter its family name.
+                  </small>
                 </span>
-                <select
-                  value={preferences.lightTheme}
-                  onChange={(event) =>
-                    updatePreferences({
-                      lightTheme: event.target
-                        .value as Preferences["lightTheme"],
-                    })
-                  }
-                >
-                  <option value="paper">Paper</option>
-                  <option value="glacier">Glacier</option>
-                  <option value="sand">Sand</option>
-                </select>
-              </label>
-              <label className="preferences-row">
-                <span>
-                  <strong>Dark theme</strong>
-                  <small>Used when the appearance is dark.</small>
-                </span>
-                <select
-                  value={preferences.darkTheme}
-                  onChange={(event) =>
-                    updatePreferences({
-                      darkTheme: event.target.value as Preferences["darkTheme"],
-                    })
-                  }
-                >
-                  <option value="graphite">Graphite</option>
-                  <option value="midnight">Midnight</option>
-                  <option value="forest">Forest</option>
-                </select>
-              </label>
-              <label className="preferences-row">
-                <span>
-                  <strong>Editor font</strong>
-                  <small>Font used for inputs and results.</small>
-                </span>
-                <select
-                  value={preferences.fontFamily}
-                  onChange={(event) =>
-                    updatePreferences({
-                      fontFamily: event.target
-                        .value as Preferences["fontFamily"],
-                    })
-                  }
-                >
-                  <option value="system">System monospace</option>
-                  <option value="menlo">Menlo</option>
-                  <option value="monaco">Monaco</option>
-                  <option value="courier">Courier</option>
-                </select>
-              </label>
+                <div className="preferences-font-control">
+                  <input
+                    id="editor-font"
+                    type="text"
+                    list="installed-editor-fonts"
+                    value={fontInput}
+                    placeholder="System monospace"
+                    autoComplete="off"
+                    onChange={(event) => {
+                      const value = event.currentTarget.value;
+                      setFontInput(value);
+                      if (installedFonts.includes(value)) saveFont(value);
+                    }}
+                    onBlur={() => {
+                      if (cancelFontEdit.current) {
+                        cancelFontEdit.current = false;
+                      } else {
+                        saveFont(fontInput);
+                      }
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") event.currentTarget.blur();
+                      if (event.key === "Escape") {
+                        cancelFontEdit.current = true;
+                        setFontInput(
+                          preferences.fontFamily === "system"
+                            ? ""
+                            : preferences.fontFamily,
+                        );
+                        event.currentTarget.blur();
+                      }
+                    }}
+                  />
+                  <datalist id="installed-editor-fonts">
+                    {installedFonts.map((font) => (
+                      <option key={font} value={font} />
+                    ))}
+                  </datalist>
+                  <small
+                    className="preferences-font-preview"
+                    style={{
+                      fontFamily:
+                        fontInput === preferences.fontFamily ||
+                        (!fontInput && preferences.fontFamily === "system")
+                          ? previewFont
+                          : editorFontCss(fontInput || "system"),
+                    }}
+                  >
+                    {'{ "hello": "안녕하세요 0123" }'}
+                  </small>
+                  {fontStatus === "unavailable" &&
+                    fontInput === preferences.fontFamily && (
+                      <small role="status">
+                        Font unavailable. Using a fallback font.
+                      </small>
+                    )}
+                </div>
+              </div>
               <label className="preferences-row">
                 <span>
                   <strong>Editor font size</strong>
@@ -407,7 +591,7 @@ export function PreferencesWindow() {
                 </select>
               </label>
             </section>
-
+          ) : activePanel === "behavior" ? (
             <section
               className="preferences-section"
               aria-labelledby="behavior-title"
@@ -470,13 +654,13 @@ export function PreferencesWindow() {
                 </div>
               </div>
             </section>
-          </>
-        ) : (
-          <ShortcutSettings
-            shortcuts={preferences.shortcuts}
-            onChange={(shortcuts) => updatePreferences({ shortcuts })}
-          />
-        )}
+          ) : (
+            <ShortcutSettings
+              shortcuts={preferences.shortcuts}
+              onChange={(shortcuts) => updatePreferences({ shortcuts })}
+            />
+          )}
+        </div>
       </div>
     </main>
   );

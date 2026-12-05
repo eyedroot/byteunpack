@@ -1,6 +1,7 @@
 export type ShortcutAction =
   | "showApp"
   | "toolSearch"
+  | "recentTabs"
   | "settings"
   | "runTool"
   | "newTab"
@@ -18,6 +19,10 @@ export type ShortcutAction =
   | "singlePane"
   | "splitHorizontal"
   | "splitVertical"
+  | "splitGroupRight"
+  | "splitGroupDown"
+  | "focusOtherGroup"
+  | "unsplitGroups"
   | "compareTabs"
   | "swapComparison"
   | "toggleDiff"
@@ -48,6 +53,13 @@ export const shortcutDefinitions: readonly ShortcutDefinition[] = [
     label: "Find tools and commands",
     group: "Application",
     defaultBinding: "Meta+KeyK",
+    scope: "app",
+  },
+  {
+    id: "recentTabs",
+    label: "Recent tabs",
+    group: "Tabs",
+    defaultBinding: "Meta+KeyE",
     scope: "app",
   },
   {
@@ -211,6 +223,34 @@ export const shortcutDefinitions: readonly ShortcutDefinition[] = [
     defaultBinding: "Meta+Digit0",
     scope: "app",
   },
+  {
+    id: "splitGroupRight",
+    label: "Split editor right",
+    group: "Editor Groups",
+    defaultBinding: "Meta+Backslash",
+    scope: "app",
+  },
+  {
+    id: "splitGroupDown",
+    label: "Split editor down",
+    group: "Editor Groups",
+    defaultBinding: "Meta+Alt+Backslash",
+    scope: "app",
+  },
+  {
+    id: "focusOtherGroup",
+    label: "Focus other editor group",
+    group: "Editor Groups",
+    defaultBinding: null,
+    scope: "app",
+  },
+  {
+    id: "unsplitGroups",
+    label: "Unsplit editor groups",
+    group: "Editor Groups",
+    defaultBinding: null,
+    scope: "app",
+  },
 ];
 
 export const defaultShortcuts: ShortcutBindings = Object.fromEntries(
@@ -344,12 +384,40 @@ const modifierSymbols: Record<string, string> = {
   Shift: "⇧",
 };
 
-export function displayShortcut(binding: string | null): string {
-  if (!binding) return "";
+export function isMacPlatform(): boolean {
+  return (
+    typeof navigator === "undefined" ||
+    /Mac|iPhone|iPad|iPod/.test(navigator.platform)
+  );
+}
+
+function effectiveBinding(binding: string, mac = isMacPlatform()): string {
+  if (mac) return binding;
   const parts = binding.split("+");
   const code = parts.pop()!;
+  const modifiers = new Set(
+    parts.map((part) => (part === "Meta" ? "Ctrl" : part)),
+  );
+  return [
+    ...modifierOrder.filter((modifier) => modifiers.has(modifier)),
+    code,
+  ].join("+");
+}
+
+export function displayShortcut(binding: string | null): string {
+  if (!binding) return "";
+  const parts = effectiveBinding(binding).split("+");
+  const code = parts.pop()!;
   const key = keyNames[code] ?? code.replace(/^Key|^Digit/, "");
-  return [...parts.map((part) => modifierSymbols[part] ?? part), key].join(" ");
+  return [
+    ...parts.map((part) =>
+      isMacPlatform()
+        ? (modifierSymbols[part] ?? part)
+        : ({ Meta: "Win", Ctrl: "Ctrl", Alt: "Alt", Shift: "Shift" }[part] ??
+          part),
+    ),
+    key,
+  ].join(isMacPlatform() ? " " : "+");
 }
 
 const aliases: Partial<Record<ShortcutAction, string[]>> = {
@@ -367,13 +435,15 @@ export function findShortcutAction(
 ): ShortcutAction | undefined {
   const binding = bindingFromEvent(event);
   if (!binding) return undefined;
-  const direct = shortcutDefinitions.find(({ id }) => bindings[id] === binding);
+  const direct = shortcutDefinitions.find(
+    ({ id }) => bindings[id] && effectiveBinding(bindings[id]!) === binding,
+  );
   if (direct) return direct.id;
   return shortcutDefinitions.find(
     ({ id, defaultBinding }) =>
       defaultBinding !== null &&
       bindings[id] === defaultBinding &&
-      aliases[id]?.includes(binding),
+      aliases[id]?.some((alias) => effectiveBinding(alias) === binding),
   )?.id;
 }
 
@@ -391,10 +461,28 @@ export function validateShortcut(
     !binding.split("+").some((part) => ["Meta", "Ctrl", "Alt"].includes(part))
   )
     return "The global shortcut needs Command, Control, or Option.";
-  if (reserved.has(binding))
-    return "This shortcut is used by macOS or text editing.";
+  const reservedBindings = isMacPlatform()
+    ? reserved
+    : new Set([
+        "Ctrl+KeyC",
+        "Ctrl+KeyV",
+        "Ctrl+KeyX",
+        "Ctrl+KeyA",
+        "Ctrl+KeyZ",
+        "Ctrl+Shift+KeyZ",
+        "Ctrl+KeyY",
+        "Alt+F4",
+        "Meta+KeyL",
+      ]);
+  if (reservedBindings.has(effectiveBinding(binding)))
+    return isMacPlatform()
+      ? "This shortcut is used by macOS or text editing."
+      : "This shortcut is used by Windows or text editing.";
   const duplicate = shortcutDefinitions.find(
-    ({ id }) => id !== action && bindings[id] === binding,
+    ({ id }) =>
+      id !== action &&
+      bindings[id] !== null &&
+      effectiveBinding(bindings[id]!) === effectiveBinding(binding),
   );
   return duplicate ? `Already assigned to ${duplicate.label}.` : null;
 }
@@ -413,7 +501,10 @@ export function normalizeShortcuts(value: unknown): ShortcutBindings {
       const normalized = canonical(candidate);
       if (
         normalized &&
-        !reserved.has(normalized) &&
+        !validateShortcut(id, normalized, {
+          ...defaultShortcuts,
+          [id]: null,
+        })?.includes("or text editing") &&
         (id !== "showApp" ||
           normalized
             .split("+")
@@ -427,8 +518,8 @@ export function normalizeShortcuts(value: unknown): ShortcutBindings {
   const claimed = new Set<string>();
   for (const { id } of shortcutDefinitions) {
     const current = result[id];
-    if (current && claimed.has(current)) result[id] = null;
-    else if (current) claimed.add(current);
+    if (current && claimed.has(effectiveBinding(current))) result[id] = null;
+    else if (current) claimed.add(effectiveBinding(current));
   }
   return result;
 }
@@ -437,7 +528,7 @@ export function nativeShortcut(binding: string | null): string | null {
   if (!binding) return null;
   const normalized = canonical(binding);
   if (!normalized) return null;
-  return normalized
+  return effectiveBinding(normalized)
     .split("+")
     .map((part) => (part === "Meta" ? "Super" : part))
     .join("+");

@@ -10,9 +10,248 @@ use tauri::{
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
+#[cfg(target_os = "macos")]
+thread_local! {
+    static DRAG_REGIONS: std::cell::RefCell<Option<(isize, Vec<DragRect>)>> =
+        const { std::cell::RefCell::new(None) };
+    static DRAG_STATE: std::cell::RefCell<Option<DragState>> =
+        const { std::cell::RefCell::new(None) };
+    static MOUSE_MONITOR: std::cell::RefCell<Option<objc2::rc::Retained<objc2::runtime::AnyObject>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(target_os = "macos")]
+#[derive(Clone)]
+struct DragState {
+    window: objc2::rc::Retained<objc2_app_kit::NSWindow>,
+    mouse_origin: objc2_foundation::NSPoint,
+    window_origin: objc2_foundation::NSPoint,
+}
+
+#[derive(Deserialize, Clone)]
+struct DragRect {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+}
+
+#[cfg(target_os = "macos")]
+fn install_mouse_monitor() {
+    use block2::RcBlock;
+    use objc2_app_kit::{NSEvent, NSEventMask};
+    let handler = RcBlock::new(|event: std::ptr::NonNull<NSEvent>| -> *mut NSEvent {
+        let event_ref = unsafe { event.as_ref() };
+        use objc2_app_kit::NSEventType;
+        let kind = event_ref.r#type();
+        if kind == NSEventType::LeftMouseUp {
+            DRAG_STATE.with(|state| *state.borrow_mut() = None);
+            return event.as_ptr();
+        }
+        if kind == NSEventType::LeftMouseDragged {
+            let active = DRAG_STATE.with(|state| state.borrow().clone());
+            if let Some(active) = active {
+                let mouse = NSEvent::mouseLocation();
+                active.window.setFrameOrigin(objc2_foundation::NSPoint::new(
+                    active.window_origin.x + mouse.x - active.mouse_origin.x,
+                    active.window_origin.y + mouse.y - active.mouse_origin.y,
+                ));
+            }
+            return event.as_ptr();
+        }
+        DRAG_STATE.with(|state| *state.borrow_mut() = None);
+        let Some(marker) = objc2::MainThreadMarker::new() else {
+            return event.as_ptr();
+        };
+        let Some(window) = event_ref.window(marker) else {
+            return event.as_ptr();
+        };
+        let location = event_ref.locationInWindow();
+        let y = window.frame().size.height - location.y;
+        let inside = DRAG_REGIONS.with(|saved| {
+            let saved = saved.borrow();
+            let Some((number, regions)) = saved.as_ref() else {
+                return false;
+            };
+            *number == event_ref.windowNumber()
+                && regions.iter().any(|rect| {
+                    location.x >= rect.x
+                        && location.x < rect.x + rect.width
+                        && y >= rect.y
+                        && y < rect.y + rect.height
+                })
+        });
+        if inside && event_ref.clickCount() == 1 {
+            let window_origin = window.frame().origin;
+            let mouse_origin = NSEvent::mouseLocation();
+            DRAG_STATE.with(|state| {
+                *state.borrow_mut() = Some(DragState {
+                    window,
+                    mouse_origin,
+                    window_origin,
+                });
+            });
+        }
+        event.as_ptr()
+    });
+    let monitor = unsafe {
+        NSEvent::addLocalMonitorForEventsMatchingMask_handler(
+            NSEventMask::LeftMouseDown | NSEventMask::LeftMouseDragged | NSEventMask::LeftMouseUp,
+            &handler,
+        )
+    };
+    MOUSE_MONITOR.with(|saved| *saved.borrow_mut() = monitor);
+}
+
+#[cfg(target_os = "macos")]
+#[tauri::command]
+async fn set_drag_regions(
+    window: tauri::WebviewWindow,
+    regions: Vec<DragRect>,
+) -> Result<(), String> {
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    let scheduled = window.clone();
+    window
+        .run_on_main_thread(move || {
+            let result = (|| {
+                use objc2_app_kit::NSWindow;
+                if scheduled.label() != "main" {
+                    return Err("Only the workspace supports custom drag regions".to_string());
+                }
+                let pointer =
+                    scheduled.ns_window().map_err(|error| error.to_string())? as *mut NSWindow;
+                let native = unsafe { pointer.as_ref() }.ok_or("Window unavailable")?;
+                DRAG_REGIONS
+                    .with(|saved| *saved.borrow_mut() = Some((native.windowNumber(), regions)));
+                Ok(())
+            })();
+            let _ = sender.send(result);
+        })
+        .map_err(|error| error.to_string())?;
+    receiver.await.map_err(|error| error.to_string())?
+}
+
+#[cfg(not(target_os = "macos"))]
+#[tauri::command]
+async fn set_drag_regions(
+    _window: tauri::WebviewWindow,
+    _regions: Vec<DragRect>,
+) -> Result<(), String> {
+    Ok(())
+}
+
 const RELEASES_URL: &str = "https://github.com/eyedroot/byteunpack/releases";
 const RELEASE_API: &str = "https://api.github.com/repos/eyedroot/byteunpack/releases/latest";
 const ACTIVATION_SHORTCUT_FILE: &str = "activation-shortcut.json";
+
+#[cfg(target_os = "macos")]
+#[tauri::command]
+fn installed_font_families() -> Result<Vec<String>, String> {
+    use core_foundation::{array::CFArray, base::TCFType, string::CFString};
+
+    #[link(name = "CoreText", kind = "framework")]
+    extern "C" {
+        fn CTFontManagerCopyAvailableFontFamilyNames() -> core_foundation::array::CFArrayRef;
+    }
+
+    let families = unsafe { CTFontManagerCopyAvailableFontFamilyNames() };
+    if families.is_null() {
+        return Err("Could not load installed font families".into());
+    }
+    let families: CFArray<CFString> = unsafe { CFArray::wrap_under_create_rule(families) };
+    let mut names: Vec<String> = families.iter().map(|family| family.to_string()).collect();
+    names.sort_unstable_by_key(|name| name.to_lowercase());
+    names.dedup();
+    Ok(names)
+}
+
+#[cfg(target_os = "macos")]
+#[tauri::command]
+async fn installed_font_data(family: String) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use core_foundation::{
+            base::{CFType, CFTypeRef, TCFType},
+            string::{CFString, CFStringRef},
+            url::{CFURLRef, CFURL},
+        };
+        use std::ffi::c_void;
+
+        #[link(name = "CoreText", kind = "framework")]
+        extern "C" {
+            static kCTFontURLAttribute: CFStringRef;
+            fn CTFontCreateWithName(
+                name: CFStringRef,
+                size: f64,
+                matrix: *const c_void,
+            ) -> CFTypeRef;
+            fn CTFontCopyFamilyName(font: CFTypeRef) -> CFStringRef;
+            fn CTFontCopyAttribute(font: CFTypeRef, attribute: CFStringRef) -> CFTypeRef;
+        }
+
+        let name = CFString::new(&family);
+        let font = unsafe {
+            let reference =
+                CTFontCreateWithName(name.as_concrete_TypeRef(), 13.0, std::ptr::null());
+            if reference.is_null() {
+                return Ok(None);
+            }
+            CFType::wrap_under_create_rule(reference)
+        };
+        let matched_name = unsafe {
+            let reference = CTFontCopyFamilyName(font.as_CFTypeRef());
+            if reference.is_null() {
+                return Ok(None);
+            }
+            CFString::wrap_under_create_rule(reference).to_string()
+        };
+        if !matched_name.eq_ignore_ascii_case(&family) {
+            return Ok(None);
+        }
+        let path = unsafe {
+            let reference = CTFontCopyAttribute(font.as_CFTypeRef(), kCTFontURLAttribute);
+            if reference.is_null() {
+                return Ok(None);
+            }
+            CFURL::wrap_under_create_rule(reference as CFURLRef).to_path()
+        };
+        let Some(path) = path else { return Ok(None) };
+        use std::io::Read;
+        const MAX_FONT_BYTES: u64 = 16 * 1024 * 1024;
+        let file =
+            std::fs::File::open(path).map_err(|error| format!("Could not open font: {error}"))?;
+        if file
+            .metadata()
+            .map_err(|error| format!("Could not inspect font: {error}"))?
+            .len()
+            > MAX_FONT_BYTES
+        {
+            return Ok(None);
+        }
+        let mut bytes = Vec::new();
+        file.take(MAX_FONT_BYTES + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|error| format!("Could not read font: {error}"))?;
+        if bytes.len() as u64 > MAX_FONT_BYTES {
+            return Ok(None);
+        }
+        Ok(Some(STANDARD.encode(bytes)))
+    })
+    .await
+    .map_err(|error| format!("Could not load font: {error}"))?
+}
+
+#[cfg(not(target_os = "macos"))]
+#[tauri::command]
+async fn installed_font_data(family: String) -> Result<Option<String>, String> {
+    let _ = family;
+    Ok(None)
+}
+
+#[cfg(not(target_os = "macos"))]
+#[tauri::command]
+fn installed_font_families() -> Result<Vec<String>, String> {
+    Ok(Vec::new())
+}
 
 #[derive(Serialize, Deserialize)]
 struct ActivationShortcutConfig {
@@ -26,7 +265,11 @@ struct ActivationShortcutState {
 }
 
 fn default_activation_shortcut() -> Shortcut {
-    Shortcut::new(Some(Modifiers::SUPER | Modifiers::SHIFT), Code::KeyU)
+    #[cfg(target_os = "macos")]
+    let primary = Modifiers::SUPER;
+    #[cfg(not(target_os = "macos"))]
+    let primary = Modifiers::CONTROL;
+    Shortcut::new(Some(primary | Modifiers::SHIFT), Code::KeyU)
 }
 
 fn parse_activation_shortcut(shortcut: Option<&str>) -> Result<Option<Shortcut>, String> {
@@ -320,6 +563,8 @@ pub fn run() {
                 .build(),
         )
         .setup(move |app| {
+            #[cfg(target_os = "macos")]
+            install_mouse_monitor();
             let open = MenuItem::with_id(app, "open", "Open ByteUnpack", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit ByteUnpack", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open, &quit])?;
@@ -380,11 +625,14 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             run_tool,
+            set_drag_regions,
             open_settings,
             check_for_updates,
             open_releases,
             save_output,
-            set_activation_shortcut
+            set_activation_shortcut,
+            installed_font_families,
+            installed_font_data
         ])
         .build(tauri::generate_context!())
         .expect("failed to build ByteUnpack")
@@ -403,6 +651,176 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ipc_dispatches_run_tool_and_rejects_bad_commands_and_input() {
+        use serde_json::json;
+        use tauri::test::{get_ipc_response, mock_builder, mock_context, noop_assets, INVOKE_KEY};
+        use tauri::webview::InvokeRequest;
+        let app = mock_builder()
+            .invoke_handler(tauri::generate_handler![run_tool, installed_font_families])
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+            .build()
+            .unwrap();
+        let request = |cmd: &str, body: serde_json::Value| InvokeRequest {
+            cmd: cmd.into(),
+            callback: tauri::ipc::CallbackFn(0),
+            error: tauri::ipc::CallbackFn(1),
+            url: "tauri://localhost".parse().unwrap(),
+            body: tauri::ipc::InvokeBody::Json(body),
+            headers: Default::default(),
+            invoke_key: INVOKE_KEY.to_string(),
+        };
+        let response = get_ipc_response(
+            &webview,
+            request("run_tool", json!({"tool":"json","input":"{\"x\":1}","options":{"mode":"format","secondary":""}})),
+        )
+        .unwrap()
+        .deserialize::<String>()
+        .unwrap();
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&response).unwrap(),
+            json!({"x": 1})
+        );
+        assert!(get_ipc_response(
+            &webview,
+            request("run_tool", json!({"tool":"json","input":"{invalid}","options":{"mode":"format","secondary":""}}))
+        ).is_err());
+        assert!(get_ipc_response(&webview, request("no_such_command", json!({}))).is_err());
+        let families = get_ipc_response(&webview, request("installed_font_families", json!({})))
+            .unwrap()
+            .deserialize::<Vec<String>>()
+            .unwrap();
+        #[cfg(target_os = "macos")]
+        assert!(families.iter().any(|name| name == "Menlo"));
+    }
+
+    #[test]
+    fn all_catalog_fixtures_pass_through_tauri_ipc() {
+        use serde_json::{json, Value};
+        use std::collections::BTreeSet;
+        use tauri::test::{get_ipc_response, mock_builder, mock_context, noop_assets, INVOKE_KEY};
+        use tauri::webview::InvokeRequest;
+
+        let app = mock_builder()
+            .invoke_handler(tauri::generate_handler![run_tool])
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+            .build()
+            .unwrap();
+        let cases: Vec<Value> =
+            serde_json::from_str(include_str!("../../verification/all-tool-cases.json")).unwrap();
+        let mut tools = BTreeSet::new();
+        let mut failures = Vec::new();
+        for (index, case) in cases.iter().enumerate() {
+            let tool = case["tool"].as_str().unwrap();
+            let mode = case["mode"].as_str().unwrap();
+            tools.insert(tool);
+            let expected = &case["expect"];
+            let kind = expected["kind"].as_str().unwrap();
+            let expected_value = &expected["value"];
+            let mut options = json!({"mode": mode});
+            if let Some(secondary) = case.get("secondary") {
+                options["secondary"] = secondary.clone();
+            }
+            let request = InvokeRequest {
+                cmd: "run_tool".into(),
+                callback: tauri::ipc::CallbackFn(0),
+                error: tauri::ipc::CallbackFn(1),
+                url: "tauri://localhost".parse().unwrap(),
+                body: tauri::ipc::InvokeBody::Json(json!({
+                    "tool": tool,
+                    "input": case["input"],
+                    "options": options
+                })),
+                headers: Default::default(),
+                invoke_key: INVOKE_KEY.to_string(),
+            };
+            let response = get_ipc_response(&webview, request).and_then(|body| {
+                body.deserialize::<String>()
+                    .map_err(|error| json!(error.to_string()))
+            });
+            let matched = match (kind, &response) {
+                ("error", Err(error)) => error.as_str().is_some_and(|message| {
+                    !message.is_empty()
+                        && expected_value
+                            .as_str()
+                            .is_some_and(|value| message.contains(value))
+                }),
+                ("equals", Ok(output)) => expected_value.as_str() == Some(output),
+                ("contains", Ok(output)) => expected_value
+                    .as_str()
+                    .is_some_and(|value| output.contains(value)),
+                ("json", Ok(output)) => serde_json::from_str::<Value>(output)
+                    .is_ok_and(|value| value == *expected_value),
+                ("regex", Ok(output)) => regex::Regex::new(expected_value.as_str().unwrap())
+                    .unwrap()
+                    .is_match(output),
+                _ => false,
+            };
+            if !matched {
+                failures.push(format!("case {index}: {tool}/{mode} expected {kind} {expected_value}, got {response:?}"));
+            }
+        }
+        assert_eq!(tools.len(), 47, "catalog fixture coverage changed");
+        assert!(
+            failures.is_empty(),
+            "{} failures in {} cases:\n{}",
+            failures.len(),
+            cases.len(),
+            failures.join("\n")
+        );
+        eprintln!(
+            "Tauri IPC: {} fixtures across {} tools passed",
+            cases.len(),
+            tools.len()
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn font_families_include_installed_monospace_fonts() {
+        let names = installed_font_families().unwrap();
+        assert!(names.iter().any(|name| name == "Menlo"));
+        assert!(names.len() > 4);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn installed_font_data_resolves_known_families_and_rejects_paths() {
+        let font = tauri::async_runtime::block_on(installed_font_data("Menlo".into()))
+            .unwrap()
+            .unwrap();
+        assert!(STANDARD.decode(font).unwrap().len() > 1000);
+        if std::fs::metadata("/System/Library/Fonts/Apple Color Emoji.ttc")
+            .is_ok_and(|metadata| metadata.len() > 16 * 1024 * 1024)
+        {
+            assert!(tauri::async_runtime::block_on(installed_font_data(
+                "Apple Color Emoji".into()
+            ))
+            .unwrap()
+            .is_none());
+        }
+        assert!(
+            tauri::async_runtime::block_on(installed_font_data("/etc/passwd".into()))
+                .unwrap()
+                .is_none()
+        );
+        if installed_font_families()
+            .unwrap()
+            .iter()
+            .any(|name| name == "Geist Mono")
+        {
+            let custom_font =
+                tauri::async_runtime::block_on(installed_font_data("Geist Mono".into()))
+                    .unwrap()
+                    .unwrap();
+            assert!(STANDARD.decode(custom_font).unwrap().len() > 1000);
+        }
+    }
 
     #[test]
     fn activation_shortcut_parsing_supports_physical_keys_and_requires_modifier() {
@@ -473,6 +891,32 @@ mod tests {
                 .update_available
         );
         assert!(update_status("0.1.0", Some(release("latest", false))).is_err());
+    }
+
+    #[test]
+    fn saved_output_bytes_round_trip_text_and_binary_on_disk() {
+        let directory = std::env::temp_dir().join(format!(
+            "byteunpack-output-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&directory).unwrap();
+        let text = "{\"message\":\"안녕하세요\"}\n";
+        let text_path = directory.join("result.txt");
+        std::fs::write(&text_path, output_bytes(text.into(), Some("utf8")).unwrap()).unwrap();
+        assert_eq!(std::fs::read_to_string(text_path).unwrap(), text);
+
+        let bytes = [0x89, b'P', b'N', b'G', 0, 0xff];
+        let image_path = directory.join("result.png");
+        let data_url = format!("data:image/png;base64,{}", STANDARD.encode(bytes));
+        std::fs::write(&image_path, output_bytes(data_url, Some("base64")).unwrap()).unwrap();
+        assert_eq!(std::fs::read(image_path).unwrap(), bytes);
+        assert!(output_bytes("data:image/png,not-base64".into(), Some("base64")).is_err());
+        assert!(output_bytes("x".repeat(24 * 1024 * 1024 + 1), Some("base64")).is_err());
+        std::fs::remove_dir_all(directory).unwrap();
     }
 
     #[test]

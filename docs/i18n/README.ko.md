@@ -6,7 +6,13 @@ macOS에서 오프라인으로 쓰는 개발 도구입니다. 데이터를 붙�
 
 ![JSON 원본과 포맷 결과를 나란히 보여주는 ByteUnpack 화면](../screenshots/byteunpack-json.jpg)
 
-![테마, 편집기 글꼴, 분할 배치, 업데이트 확인을 설정하는 ByteUnpack 창](../screenshots/byteunpack-settings.jpg)
+![테마 미리보기와 편집기 글꼴을 보여주는 ByteUnpack 설정 창](../screenshots/byteunpack-settings.jpg)
+
+## macOS 다운로드
+
+[ByteUnpack 0.1.0 Apple Silicon용 다운로드](https://github.com/eyedroot/byteunpack/releases/download/v0.1.0/ByteUnpack-0.1.0-macOS-arm64.zip) · [릴리스 노트와 체크섬](https://github.com/eyedroot/byteunpack/releases/tag/v0.1.0)
+
+macOS 14 이상에서 실행할 수 있습니다. ZIP을 풀고 `ByteUnpack.app`을 응용 프로그램 폴더로 옮긴 뒤 실행하세요. Developer ID Application으로 서명한 빌드이며 Apple 공증은 미제출 상태입니다.
 
 ## 테마
 

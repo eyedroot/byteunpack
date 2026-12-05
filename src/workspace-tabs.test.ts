@@ -2,6 +2,28 @@ import { describe, expect, it } from "vitest";
 import { initialWorkspaceTabs, workspaceTabsReducer } from "./workspace-tabs";
 
 describe("workspace tabs", () => {
+  it("creates a new tab with initial input without changing the original draft", () => {
+    let state = initialWorkspaceTabs();
+    state = workspaceTabsReducer(state, {
+      type: "patch",
+      id: "tab-1",
+      patch: { input: "existing" },
+    });
+    state = workspaceTabsReducer(state, {
+      type: "add",
+      toolId: "base64",
+      mode: "decode",
+      initialInput: "clipboard",
+    });
+    expect(state.tabs[0].input).toBe("existing");
+    expect(state.tabs[1]).toMatchObject({
+      toolId: "base64",
+      mode: "decode",
+      input: "clipboard",
+    });
+    expect(state.activeId).toBe("tab-2");
+  });
+
   it("preserves independent data, options, results, and names while switching", () => {
     let state = initialWorkspaceTabs();
     state = workspaceTabsReducer(state, {
@@ -89,5 +111,189 @@ describe("workspace tabs", () => {
         name: "  ",
       }),
     ).toBe(initial);
+  });
+});
+
+describe("tool drafts and tab order", () => {
+  it("restores JSON and its pending file update after visiting an empty Base64 tool", () => {
+    let state = initialWorkspaceTabs();
+    state = workspaceTabsReducer(state, {
+      type: "patch",
+      id: "tab-1",
+      patch: {
+        input: '{"a":2}',
+        output: '{ "a": 1 }',
+        mode: "format",
+        modified: true,
+        manualRunRequired: true,
+      },
+    });
+    state = workspaceTabsReducer(state, {
+      type: "switchTool",
+      id: "tab-1",
+      toolId: "base64",
+      defaultMode: "encode",
+    });
+    expect(state.tabs[0]).toMatchObject({
+      toolId: "base64",
+      input: "",
+      mode: "encode",
+      output: undefined,
+      modified: false,
+      manualRunRequired: false,
+    });
+    state = workspaceTabsReducer(state, {
+      type: "patch",
+      id: "tab-1",
+      patch: { input: "hello" },
+    });
+    state = workspaceTabsReducer(state, {
+      type: "switchTool",
+      id: "tab-1",
+      toolId: "json",
+      defaultMode: "format",
+    });
+    expect(state.tabs[0]).toMatchObject({
+      toolId: "json",
+      input: '{"a":2}',
+      output: '{ "a": 1 }',
+      modified: true,
+      manualRunRequired: true,
+    });
+    state = workspaceTabsReducer(state, {
+      type: "switchTool",
+      id: "tab-1",
+      toolId: "base64",
+      defaultMode: "encode",
+    });
+    expect(state.tabs[0]).toMatchObject({
+      input: "hello",
+      modified: false,
+      manualRunRequired: false,
+    });
+  });
+
+  it("reorders tabs without losing their content or active identity", () => {
+    let state = initialWorkspaceTabs();
+    state = workspaceTabsReducer(state, {
+      type: "add",
+      toolId: "json",
+      mode: "format",
+    });
+    state = workspaceTabsReducer(state, {
+      type: "add",
+      toolId: "json",
+      mode: "format",
+    });
+    state = workspaceTabsReducer(state, {
+      type: "patch",
+      id: "tab-1",
+      patch: { input: "kept" },
+    });
+    state = workspaceTabsReducer(state, {
+      type: "reorder",
+      id: "tab-1",
+      targetId: "tab-3",
+      position: "after",
+    });
+    expect(state.tabs.map((tab) => tab.id)).toEqual([
+      "tab-2",
+      "tab-3",
+      "tab-1",
+    ]);
+    expect(state.tabs[2].input).toBe("kept");
+    expect(state.activeId).toBe("tab-3");
+  });
+});
+
+describe("editor groups", () => {
+  it("keeps each group's active tab when switching focus and moving tabs", () => {
+    let state = initialWorkspaceTabs();
+    state = workspaceTabsReducer(state, {
+      type: "add",
+      toolId: "json",
+      mode: "format",
+    });
+    state = workspaceTabsReducer(state, {
+      type: "add",
+      toolId: "jwt",
+      mode: "inspect",
+    });
+    state = workspaceTabsReducer(state, {
+      type: "split",
+      id: "tab-2",
+      groupId: "group-1",
+      direction: "horizontal",
+      move: true,
+    });
+    expect(state.groups.map((group) => group.tabIds)).toEqual([
+      ["tab-1", "tab-3"],
+      ["tab-2"],
+    ]);
+    state = workspaceTabsReducer(state, {
+      type: "select",
+      id: "tab-1",
+      groupId: "group-1",
+    });
+    state = workspaceTabsReducer(state, {
+      type: "focusGroup",
+      groupId: "group-2",
+    });
+    expect(state.activeId).toBe("tab-2");
+    state = workspaceTabsReducer(state, {
+      type: "move",
+      id: "tab-3",
+      fromGroupId: "group-1",
+      toGroupId: "group-2",
+      targetId: "tab-2",
+      position: "before",
+    });
+    expect(state.groups.map((group) => [group.tabIds, group.activeId])).toEqual(
+      [
+        [["tab-1"], "tab-1"],
+        [["tab-3", "tab-2"], "tab-3"],
+      ],
+    );
+    state = workspaceTabsReducer(state, {
+      type: "close",
+      id: "tab-1",
+      groupId: "group-1",
+    });
+    expect(state.groups).toHaveLength(1);
+    expect(state.splitDirection).toBeNull();
+    expect(state.tabs.map((tab) => tab.id)).toEqual(["tab-2", "tab-3"]);
+  });
+
+  it("shares the document between split views and merges unique tabs when unsplitting", () => {
+    let state = initialWorkspaceTabs();
+    state = workspaceTabsReducer(state, {
+      type: "split",
+      id: "tab-1",
+      groupId: "group-1",
+      direction: "vertical",
+      move: false,
+    });
+    state = workspaceTabsReducer(state, {
+      type: "patch",
+      id: "tab-1",
+      patch: { input: "shared" },
+    });
+    expect(state.groups.map((group) => group.tabIds)).toEqual([
+      ["tab-1"],
+      ["tab-1"],
+    ]);
+    expect(state.tabs[0].input).toBe("shared");
+    state = workspaceTabsReducer(state, {
+      type: "add",
+      toolId: "json",
+      mode: "format",
+      groupId: "group-2",
+    });
+    state = workspaceTabsReducer(state, {
+      type: "unsplit",
+      groupId: "group-2",
+    });
+    expect(state.groups[0].tabIds).toEqual(["tab-1", "tab-2"]);
+    expect(state.activeId).toBe("tab-2");
   });
 });

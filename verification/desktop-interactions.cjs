@@ -1,0 +1,1182 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { withApp } = require("./ui-harness.cjs");
+
+async function drag(page, source, target, xFraction, yFraction) {
+  const from = await source.boundingBox();
+  const to = await target.boundingBox();
+  assert.ok(from && to, "Drag targets should be visible");
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(
+    to.x + to.width * xFraction,
+    to.y + to.height * yFraction,
+    { steps: 20 },
+  );
+  await page.mouse.up();
+}
+
+async function replaceInput(group, value) {
+  await group.getByRole("button", { name: "Clear input" }).click();
+  await group.locator(".input-pane [contenteditable=true]").fill(value);
+}
+
+test("tool-specific drafts, keyboard palette and tab rename survive navigation", async () => {
+  await withApp(async ({ page }) => {
+    const group = page.locator("[data-workspace-group]").first();
+    await replaceInput(group, '{"alpha":1}');
+    await page.getByRole("button", { name: "Base64", exact: true }).click();
+    await replaceInput(group, "hello");
+    await page.getByRole("button", { name: "JSON", exact: true }).click();
+    assert.equal(
+      await group.locator(".input-pane .cm-content").innerText(),
+      '{"alpha":1}',
+    );
+    await page.keyboard.press("Meta+k");
+    const palette = page.getByRole("combobox", {
+      name: "Search tools and commands",
+    });
+    await palette.fill("yaml");
+    await palette.press("ArrowDown");
+    await palette.press("Enter");
+    await group
+      .getByRole("heading", { name: "JSON to YAML", exact: true })
+      .waitFor();
+    await page.getByRole("button", { name: "Base64", exact: true }).click();
+    assert.equal(
+      await group.locator(".input-pane .cm-content").innerText(),
+      "hello",
+    );
+    await page.keyboard.press("Meta+t");
+    const newTab = group.getByRole("tab", { name: "Tab 2", exact: true });
+    await newTab.dblclick();
+    await group.getByRole("textbox", { name: "Tab name" }).fill("Candidate");
+    await group.getByRole("textbox", { name: "Tab name" }).press("Enter");
+    await group.getByRole("tab", { name: "Candidate", exact: true }).waitFor();
+    await replaceInput(group, "other");
+    await group.getByRole("tab", { name: "Tab 1", exact: true }).click();
+    assert.equal(
+      await group.locator(".input-pane .cm-content").innerText(),
+      "hello",
+    );
+    await page.keyboard.press("Meta+Shift+BracketRight");
+    assert.equal(
+      await group.locator(".input-pane .cm-content").innerText(),
+      "other",
+    );
+  });
+});
+
+test("group drag, shared split, move, close and divider", async () => {
+  await withApp(async ({ page }) => {
+    const groups = page.locator("section[data-workspace-group]");
+    const group = (index) => groups.nth(index);
+    const tab = (index, name) =>
+      group(index).getByRole("tab", { name, exact: true });
+    await replaceInput(group(0), '{"old":1}');
+    await group(0).getByRole("button", { name: "New tab" }).click();
+    await replaceInput(group(0), '{"new":2}');
+    await tab(0, "Tab 1").click();
+    await drag(
+      page,
+      tab(0, "Tab 2"),
+      group(0).locator("[data-workspace-panel]"),
+      0.94,
+      0.4,
+    );
+    await group(1).waitFor();
+    assert.match(
+      await group(0).locator(".input-pane .cm-content").innerText(),
+      /old/,
+    );
+    assert.match(
+      await group(1).locator(".input-pane .cm-content").innerText(),
+      /new/,
+    );
+    const divider = page.getByRole("separator", {
+      name: "Resize editor groups",
+    });
+    const before = await divider.getAttribute("aria-valuenow");
+    await divider.focus();
+    await divider.press("ArrowRight");
+    assert.notEqual(await divider.getAttribute("aria-valuenow"), before);
+    await drag(page, tab(1, "Tab 2"), tab(0, "Tab 1"), 0.3, 0.5);
+    await group(1).waitFor({ state: "detached" });
+    assert.equal(await group(0).getByRole("tab").count(), 2);
+    await page.keyboard.press("Meta+Alt+Backslash");
+    await group(1).waitFor();
+    assert.equal(await divider.getAttribute("aria-orientation"), "horizontal");
+    await replaceInput(group(1), '{"shared":true}');
+    assert.match(
+      await group(0).locator(".input-pane .cm-content").innerText(),
+      /shared/,
+    );
+    await group(1).getByRole("button", { name: "New tab" }).click();
+    await replaceInput(group(1), '{"independent":true}');
+    assert.match(
+      await group(0).locator(".input-pane .cm-content").innerText(),
+      /shared/,
+    );
+    await page.keyboard.press("Meta+w");
+    await page.keyboard.press("Meta+w");
+    await group(1).waitFor({ state: "detached" });
+    assert.match(
+      await group(0).locator(".input-pane .cm-content").innerText(),
+      /shared/,
+    );
+  });
+});
+
+test("context menu group actions and comparison show selected tab input and diff", async () => {
+  await withApp(async ({ page }) => {
+    const groups = page.locator("section[data-workspace-group]");
+    const group = (index) => groups.nth(index);
+    const tab = (index, name) =>
+      group(index).getByRole("tab", { name, exact: true });
+    const menu = async (index, name, action) => {
+      await tab(index, name).click({ button: "right" });
+      await page.getByRole("menuitem", { name: action, exact: true }).click();
+    };
+    await replaceInput(group(0), "before");
+    await group(0).getByRole("button", { name: "New tab" }).click();
+    await replaceInput(group(0), "after");
+    await page.getByRole("button", { name: "Compare tabs" }).click();
+    const comparison = page.getByRole("region", { name: "Compare tabs" });
+    await comparison.waitFor();
+    assert.match(await comparison.innerText(), /before/);
+    assert.match(await comparison.innerText(), /after/);
+    await comparison.getByRole("button", { name: "Show diff" }).click();
+    await comparison
+      .locator(".comparison-diff")
+      .getByText(/before/)
+      .waitFor();
+    await comparison.getByRole("button", { name: "Swap" }).click();
+    assert.equal(await comparison.getByLabel("Left tab").inputValue(), "tab-2");
+    await comparison.getByLabel("Comparison layout").selectOption("vertical");
+    assert.equal(
+      await comparison.getByRole("separator").getAttribute("aria-orientation"),
+      "horizontal",
+    );
+    await comparison.getByRole("button", { name: "Close comparison" }).click();
+    await menu(0, "Tab 2", "Split Down");
+    await group(1).waitFor();
+    await group(1).getByRole("button", { name: "New tab" }).click();
+    await menu(1, "Tab 3", "Move to Other Group");
+    assert.equal(await group(0).getByRole("tab").count(), 3);
+    await menu(0, "Tab 3", "Unsplit");
+    await group(1).waitFor({ state: "detached" });
+  });
+});
+
+test("sidebar resizing and settings, theme, font and shortcut persistence", async () => {
+  await withApp(async ({ page, context, url }) => {
+    const sidebar = page.getByRole("separator", {
+      name: "Resize tool sidebar",
+    });
+    const before = Number(await sidebar.getAttribute("aria-valuenow"));
+    await sidebar.focus();
+    await sidebar.press("ArrowRight");
+    assert.equal(
+      Number(await sidebar.getAttribute("aria-valuenow")),
+      before + 10,
+    );
+    const settings = await context.newPage();
+    await settings.goto(url + "/#settings");
+    await settings
+      .getByRole("heading", { name: "Settings", exact: true })
+      .waitFor();
+    await settings
+      .getByRole("combobox", { name: /^Theme/ })
+      .selectOption("dark");
+    const forest = settings.getByRole("button", { name: /Forest/ });
+    await forest.click();
+    assert.equal(await forest.getAttribute("aria-pressed"), "true");
+    const font = settings.getByLabel("Editor font", { exact: true });
+    await font.fill("Nonexistent ByteUnpack Font");
+    await font.press("Enter");
+    await settings
+      .getByText("Font unavailable. Using a fallback font.")
+      .waitFor();
+    await settings.reload();
+    assert.equal(
+      await settings.getByRole("combobox", { name: /^Theme/ }).inputValue(),
+      "dark",
+    );
+    assert.equal(
+      await settings
+        .getByRole("button", { name: /Forest/ })
+        .getAttribute("aria-pressed"),
+      "true",
+    );
+    assert.equal(
+      await settings.getByLabel("Editor font", { exact: true }).inputValue(),
+      "Nonexistent ByteUnpack Font",
+    );
+    await settings
+      .getByRole("navigation", { name: "Settings sections" })
+      .getByRole("button", { name: "Keyboard shortcuts" })
+      .click();
+    const rename = settings.locator("#shortcut-renameTab");
+    await rename.click();
+    await rename.press("Meta+Alt+KeyR");
+    assert.match(await rename.inputValue(), /⌘.*⌥.*R/);
+    await settings.reload();
+    await settings
+      .getByRole("navigation", { name: "Settings sections" })
+      .getByRole("button", { name: "Keyboard shortcuts" })
+      .click();
+    assert.match(
+      await settings.locator("#shortcut-renameTab").inputValue(),
+      /⌘.*⌥.*R/,
+    );
+    await settings.getByRole("button", { name: "Reset", exact: true }).click();
+    assert.equal(
+      await settings.locator("#shortcut-renameTab").inputValue(),
+      "",
+    );
+  });
+});
+
+test("settings shortcut opens settings and changed shortcut works in the app", async () => {
+  await withApp(async ({ page, context }) => {
+    await page.keyboard.press("Meta+,");
+    await expectPageCount(context, 2);
+    const settings = context.pages().find((candidate) => candidate !== page);
+    await settings
+      .getByRole("heading", { name: "Settings", exact: true })
+      .waitFor();
+    await settings
+      .getByRole("navigation", { name: "Settings sections" })
+      .getByRole("button", { name: "Keyboard shortcuts" })
+      .click();
+    const rename = settings.locator("#shortcut-renameTab");
+    await rename.click();
+    await rename.press("Meta+Alt+KeyR");
+    await settings.getByText("Shortcut saved.").waitFor();
+    await page.bringToFront();
+    await page.keyboard.press("Meta+Alt+KeyR");
+    const name = page.getByRole("textbox", { name: "Tab name" });
+    await name.waitFor();
+    await name.fill("Renamed with shortcut");
+    await name.press("Enter");
+    await page.getByRole("tab", { name: "Renamed with shortcut" }).waitFor();
+  });
+});
+
+async function expectPageCount(context, count) {
+  for (let i = 0; i < 40 && context.pages().length < count; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  assert.equal(context.pages().length, count);
+}
+
+test("auto-run formats both groups independently and recovers after invalid input", async () => {
+  await withApp(async ({ page }) => {
+    const groups = page.locator("section[data-workspace-group]");
+    const first = groups.first();
+    await page.locator(".auto-toggle").click();
+    assert.equal(
+      await page.getByRole("checkbox", { name: /Auto run/ }).isChecked(),
+      true,
+    );
+    await replaceInput(first, '{"first":1}');
+    await first.getByRole("button", { name: "Save", exact: true }).waitFor();
+    assert.match(
+      await first.locator(".output-pane .cm-content").innerText(),
+      /"first": 1/,
+    );
+    await first.getByRole("button", { name: "New tab" }).click();
+    await replaceInput(first, '{"second":2}');
+    await first.getByRole("tab", { name: "Tab 1" }).click();
+    await drag(
+      page,
+      first.getByRole("tab", { name: "Tab 2" }),
+      first.locator("[data-workspace-panel]"),
+      0.95,
+      0.4,
+    );
+    const second = groups.nth(1);
+    await second.locator(".input-pane").waitFor();
+    assert.equal(await first.locator(".output-pane").isVisible(), false);
+    assert.equal(await second.locator(".output-pane").isVisible(), false);
+    const view = (group, name) =>
+      group
+        .getByRole("group", { name: "Visible pane" })
+        .getByRole("button", { name, exact: true });
+    await view(second, "Output").click();
+    assert.equal(await first.locator(".output-pane").isVisible(), false);
+    assert.equal(await second.locator(".input-pane").isVisible(), false);
+    await view(first, "Both").click();
+    await view(second, "Both").click();
+    await second.getByRole("button", { name: "Save", exact: true }).waitFor();
+    assert.match(
+      await second.locator(".output-pane .cm-content").innerText(),
+      /"second": 2/,
+    );
+    await replaceInput(second, '{"invalid":');
+    await second.getByRole("alert").waitFor();
+    assert.match(
+      await first.locator(".output-pane .cm-content").innerText(),
+      /"first": 1/,
+    );
+    await replaceInput(second, '{"fixed":3}');
+    await second.locator(".output-pane .cm-content").filter({ hasText: '"fixed": 3' }).waitFor();
+    assert.equal(await second.getByText("Modified", { exact: true }).count(), 0);
+  });
+});
+
+test("all theme previews persist and update the open editor", async () => {
+  await withApp(async ({ page, context, url }) => {
+    const settings = await context.newPage();
+    await settings.goto(url + "/#settings");
+    const theme = settings.getByRole("combobox", { name: /^Theme/ });
+    assert.deepEqual(await theme.locator("option").allTextContents(), [
+      "System",
+      "Light",
+      "Dark",
+    ]);
+    assert.equal(await settings.locator(".theme-preview-option").count(), 6);
+    for (const [mode, palette] of [
+      ["light", "Paper"],
+      ["light", "Glacier"],
+      ["light", "Sand"],
+      ["dark", "Graphite"],
+      ["dark", "Midnight"],
+      ["dark", "Forest"],
+    ]) {
+      await theme.selectOption(mode);
+      const choice = settings.getByRole("button", {
+        name: new RegExp(palette),
+      });
+      await choice.click();
+      assert.equal(await choice.getAttribute("aria-pressed"), "true");
+      await page.waitForFunction(
+        ([expectedTheme, expectedPalette]) =>
+          document.documentElement.dataset.theme === expectedTheme &&
+          document.documentElement.dataset.palette === expectedPalette,
+        [mode, palette.toLowerCase()],
+      );
+    }
+    await settings.reload();
+    assert.equal(await theme.inputValue(), "dark");
+    assert.equal(
+      await settings
+        .getByRole("button", { name: /Sand/ })
+        .getAttribute("aria-pressed"),
+      "true",
+    );
+    assert.equal(
+      await settings
+        .getByRole("button", { name: /Forest/ })
+        .getAttribute("aria-pressed"),
+      "true",
+    );
+  });
+});
+
+test("find and open file shortcuts target the active editor group", async () => {
+  await withApp(async ({ page }) => {
+    const groups = page.locator("section[data-workspace-group]");
+    const first = groups.first();
+    await replaceInput(first, "left document");
+    await first.getByRole("button", { name: "New tab" }).click();
+    await replaceInput(first, "right document");
+    await first.getByRole("tab", { name: "Tab 1" }).click();
+    await drag(
+      page,
+      first.getByRole("tab", { name: "Tab 2" }),
+      first.locator("[data-workspace-panel]"),
+      0.95,
+      0.4,
+    );
+    const second = groups.nth(1);
+    await second.getByRole("tab", { name: "Tab 2" }).click();
+    await page.keyboard.press("Meta+f");
+    await second.locator(".cm-search").waitFor({ timeout: 1500 });
+    assert.equal(await first.locator(".cm-search").count(), 0);
+    await page.keyboard.press("Escape");
+    await second.getByRole("tab", { name: "Tab 2" }).click();
+    const chooserPromise = page.waitForEvent("filechooser");
+    await page.keyboard.press("Meta+o");
+    const chooser = await chooserPromise;
+    assert.equal(
+      await chooser
+        .element()
+        .evaluate((element) =>
+          element
+            .closest("[data-workspace-group]")
+            .getAttribute("data-workspace-group"),
+        ),
+      await second.getAttribute("data-workspace-group"),
+    );
+    await chooser.setFiles({
+      name: "input.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("loaded into right"),
+    });
+    await second
+      .locator(".input-pane .cm-content")
+      .getByText("loaded into right")
+      .waitFor();
+    assert.equal(
+      await first.locator(".input-pane .cm-content").innerText(),
+      "left document",
+    );
+  });
+});
+
+test("edited or loaded input preserves the previous output until Run succeeds", async () => {
+  await withApp(async ({ page, bridge }) => {
+    const group = page.locator("[data-workspace-group]").first();
+    const output = group.locator(".output-pane .cm-content");
+    const heading = group.locator(".workbench-heading");
+    const modified = heading.getByText("Modified", { exact: true });
+    const run = heading.locator(".run-button");
+
+    await replaceInput(group, '{"first":1}');
+    await run.click();
+    await output.filter({ hasText: '"first": 1' }).waitFor();
+    assert.equal(await modified.count(), 0);
+
+    await replaceInput(group, '{"second":2}');
+    await modified.waitFor();
+    assert.match(await output.innerText(), /"first": 1/);
+    await run.click();
+    await output.filter({ hasText: '"second": 2' }).waitFor();
+    assert.equal(await modified.count(), 0);
+
+    await replaceInput(group, '{"broken":');
+    await run.click();
+    await group.getByRole("alert").waitFor();
+    assert.match(await output.innerText(), /"second": 2/);
+    await modified.waitFor();
+
+    await page.locator(".auto-toggle").click();
+    assert.equal(await page.getByRole("checkbox", { name: /Auto run/ }).isChecked(), true);
+    const chooserPromise = page.waitForEvent("filechooser");
+    await group.getByRole("button", { name: "Open file", exact: true }).click();
+    const chooser = await chooserPromise;
+    await chooser.setFiles({
+      name: "next.json",
+      mimeType: "application/json",
+      buffer: Buffer.from('{"loaded":3}'),
+    });
+    await group.locator(".input-pane .cm-content").filter({ hasText: '{"loaded":3}' }).waitFor();
+    await modified.waitFor();
+    const runCalls = bridge.calls.filter((call) => call.command === "run_tool").length;
+    await page.waitForTimeout(750);
+    assert.equal(bridge.calls.filter((call) => call.command === "run_tool").length, runCalls);
+    assert.match(await output.innerText(), /"second": 2/);
+    await run.click();
+    await output.filter({ hasText: '"loaded": 3' }).waitFor();
+    assert.equal(await modified.count(), 0);
+  });
+});
+
+test("an empty result can be distinguished from pending input, copied and saved", async () => {
+  await withApp(async ({ page, bridge }) => {
+    await page.getByRole("button", { name: "Base64", exact: true }).click();
+    const output = page.locator(".output-pane");
+    const copy = output.getByRole("button", { name: "Copy" });
+    assert.equal(await copy.isEnabled(), false);
+    await page.locator(".run-button").click();
+    await output.getByText("0 characters", { exact: true }).waitFor();
+    bridge.clipboard = "previous content";
+    await copy.click();
+    assert.equal(bridge.clipboard, "");
+    await output.getByRole("button", { name: "Save", exact: true }).click();
+    await output.getByRole("button", { name: "Saved", exact: true }).waitFor();
+    assert.equal(bridge.saves.at(-1).content, "");
+  });
+});
+
+test("automatic update checks obey the preference and interval, and a manual retry recovers", async () => {
+  await withApp(async ({ page, context, url, bridge }) => {
+    const checks = () =>
+      bridge.calls.filter((c) => c.command === "check_for_updates").length;
+    assert.equal(checks(), 0);
+    const settings = await context.newPage();
+    await settings.goto(url + "/#settings");
+    await settings
+      .getByRole("button", { name: "General", exact: true })
+      .click();
+    const toggle = settings.getByRole("checkbox", {
+      name: /Check for updates automatically/,
+    });
+    const check = settings.getByRole("button", {
+      name: "Check now",
+      exact: true,
+    });
+    bridge.update = {
+      current: "0.1.2",
+      latest: "0.1.3",
+      updateAvailable: true,
+      releaseUrl: "https://github.com/eyedroot/byteunpack/releases",
+    };
+    await toggle.check();
+    await page
+      .getByRole("button", { name: "ByteUnpack 0.1.3 is available" })
+      .waitFor();
+    assert.equal(checks(), 1);
+    await page.reload();
+    await page.getByRole("tab").first().waitFor();
+    assert.equal(checks(), 1, "Reload should respect the daily interval");
+    await toggle.uncheck();
+    bridge.update = new Error("Offline");
+    await check.click();
+    await settings
+      .getByText(/Could not check for updates: .*Offline/)
+      .waitFor();
+    bridge.update = {
+      current: "0.1.2",
+      latest: "0.1.3",
+      updateAvailable: true,
+      releaseUrl: "https://github.com/eyedroot/byteunpack/releases",
+    };
+    await check.click();
+    await settings.getByRole("button", { name: "View release" }).click();
+    assert.ok(bridge.calls.some((call) => call.command === "open_releases"));
+    assert.equal(checks(), 3);
+  });
+});
+
+test("a QR code can be exported as PNG, opened as a file and decoded to its original text", async () => {
+  await withApp(async ({ page, bridge }) => {
+    await page.locator("aside").getByRole("button", { name: /QR/ }).click();
+    const payload = "ByteUnpack 파일 왕복 123";
+    await page.locator(".input-pane [contenteditable=true]").fill(payload);
+    await page.locator(".run-button").click();
+    await page.locator(".output-pane img").waitFor();
+    await page
+      .locator(".output-pane")
+      .getByRole("button", { name: "Save", exact: true })
+      .click();
+    await page.getByRole("button", { name: "Saved", exact: true }).waitFor();
+    const { content, filename, encoding } = bridge.saves.at(-1);
+    assert.equal(encoding, "base64");
+    assert.match(filename, /\.png$/);
+    const bytes = Buffer.from(content.split(";base64,")[1], "base64");
+    assert.equal(bytes.subarray(1, 4).toString(), "PNG");
+    await page.getByRole("button", { name: "Read image", exact: true }).click();
+    const chooserEvent = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "Open file", exact: true }).click();
+    await (
+      await chooserEvent
+    ).setFiles({ name: filename, mimeType: "image/png", buffer: bytes });
+    await page.waitForFunction(() =>
+      document
+        .querySelector(".input-pane .cm-content")
+        ?.textContent?.includes("data:image/png;base64,"),
+    );
+    await page.locator(".run-button").click();
+    await page
+      .locator(".output-pane .cm-line")
+      .getByText(payload, { exact: true })
+      .waitFor();
+  });
+});
+
+test("system appearance uses the shared palettes and aligns editor and toolbar controls", async () => {
+  await withApp(async ({ page, context }) => {
+    for (const [colorScheme, palette] of [
+      ["light", "paper"],
+      ["dark", "graphite"],
+    ]) {
+      await page.emulateMedia({ colorScheme });
+      await page.reload();
+      await page
+        .locator(`html[data-theme="${colorScheme}"][data-palette="${palette}"]`)
+        .waitFor();
+      const metrics = await page.evaluate(() => {
+        const toolbar = document
+          .querySelector(".titlebar")
+          .getBoundingClientRect();
+        const control = document
+          .querySelector(".search-trigger")
+          .getBoundingClientRect();
+        const sidebar = getComputedStyle(document.querySelector(".sidebar"));
+        const editor = document.querySelector(".input-pane .cm-editor");
+        const line = editor.querySelector(".cm-line").getBoundingClientRect();
+        const gutter = [
+          ...editor.querySelectorAll(".cm-lineNumbers .cm-gutterElement"),
+        ]
+          .find((element) => getComputedStyle(element).visibility === "visible")
+          .getBoundingClientRect();
+        return {
+          height: toolbar.height,
+          controlDelta: Math.abs(
+            control.top + control.height / 2 - toolbar.top - toolbar.height / 2,
+          ),
+          backdrop: sidebar.backdropFilter || sidebar.webkitBackdropFilter,
+          lineDelta: Math.abs(line.top - gutter.top),
+        };
+      });
+      assert.equal(metrics.height, 48);
+      assert.ok(metrics.controlDelta <= 1);
+      assert.match(metrics.backdrop, /blur\(/);
+      assert.ok(metrics.lineDelta <= 1);
+    }
+    const sidebar = page.getByRole("complementary", { name: "Tools" });
+    const toggle = page.getByRole("button", { name: "Toggle tool sidebar" });
+    await toggle.click();
+    assert.equal(await sidebar.isVisible(), false);
+    await toggle.click();
+    assert.equal(await sidebar.isVisible(), true);
+    const [settings] = await Promise.all([
+      context.waitForEvent("page"),
+      page.getByRole("button", { name: "Settings", exact: true }).click(),
+    ]);
+    await settings.locator('[data-preview-palette="paper"]').waitFor();
+    const swatch = await settings
+      .locator('[data-preview-palette="paper"]')
+      .evaluate((element) => getComputedStyle(element).backgroundColor);
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.locator('html[data-palette="paper"]').waitFor();
+    const paper = await page
+      .locator(".input-pane .cm-editor")
+      .evaluate((element) => getComputedStyle(element).backgroundColor);
+    assert.equal(swatch, paper);
+  });
+});
+
+test("the sidebar meets the workspace while preserving the resize hit area", async () => {
+  await withApp(async ({ page }) => {
+    const sidebar = page.getByRole("complementary", { name: "Tools" });
+    const handle = page.getByRole("separator", { name: "Resize tool sidebar" });
+    const workspace = page.locator(".workspace-groups");
+
+    async function assertJoined() {
+      const edge = await sidebar.boundingBox();
+      const start = await workspace.boundingBox();
+      assert.ok(Math.abs(edge.x + edge.width - start.x) <= 1);
+    }
+
+    await assertJoined();
+    const footer = sidebar.locator(".sidebar-footer");
+    assert.match(await footer.innerText(), /^v\d+\.\d+\.\d+$/);
+    for (const colorScheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme });
+      await page.locator(`html[data-theme="${colorScheme}"]`).waitFor();
+      assert.equal(
+        await footer.evaluate(
+          (element) => getComputedStyle(element).backgroundColor,
+        ),
+        "rgba(0, 0, 0, 0)",
+      );
+    }
+    const footerY = (await footer.boundingBox()).y;
+    await sidebar.locator(".sidebar-tools").evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    assert.equal((await footer.boundingBox()).y, footerY);
+    const before = Number(await handle.getAttribute("aria-valuenow"));
+    const target = await handle.boundingBox();
+    const x = target.x + target.width / 2;
+    const y = target.y + target.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 30, y, { steps: 5 });
+    await page.mouse.up();
+    assert.ok(Number(await handle.getAttribute("aria-valuenow")) > before);
+    await assertJoined();
+
+    await page.getByRole("button", { name: "New tab", exact: true }).click();
+    await page.keyboard.press("Meta+Backslash");
+    await workspace.locator("[data-workspace-group]").nth(1).waitFor();
+    await assertJoined();
+  });
+});
+
+test("clipboard input stays with its requesting tab and Run reveals the result", async () => {
+  await withApp(async ({ page, bridge }) => {
+    const groups = page.locator("[data-workspace-group]");
+    const left = groups.first();
+    await left.getByRole("button", { name: "New tab", exact: true }).click();
+    await drag(
+      page,
+      left.getByRole("tab", { name: "Tab 2", exact: true }),
+      left.locator("[data-workspace-panel]"),
+      0.95,
+      0.4,
+    );
+    const right = groups.nth(1);
+    await right.waitFor();
+
+    let releaseClipboard;
+    let signalReadStarted;
+    const readStarted = new Promise((resolve) => {
+      signalReadStarted = resolve;
+    });
+    bridge.readClipboard = () =>
+      new Promise((resolve) => {
+        releaseClipboard = resolve;
+        signalReadStarted();
+      });
+    await right.getByRole("button", { name: "Paste", exact: true }).click();
+    await readStarted;
+    await replaceInput(left, '{"left":1}');
+    releaseClipboard('{"right":2}');
+    await right
+      .locator(".input-pane .cm-content")
+      .getByText('{"right":2}')
+      .waitFor();
+    assert.equal(
+      await left.locator(".input-pane .cm-content").innerText(),
+      '{"left":1}',
+    );
+
+    await right.locator(".run-button").click();
+    await right
+      .locator(".output-pane .cm-content")
+      .getByText('"right": 2')
+      .waitFor();
+    assert.equal(await left.locator(".input-pane").isVisible(), true);
+
+    await right
+      .getByRole("group", { name: "Visible pane" })
+      .getByRole("button", { name: "Input", exact: true })
+      .click();
+    await replaceInput(right, '{"broken":');
+    await right.locator(".run-button").click();
+    await right.getByRole("alert").waitFor();
+    assert.equal(await right.locator(".input-pane").isVisible(), true);
+  });
+});
+
+test("clipboard suggestions carry the input to the new tool and preserve existing drafts", async () => {
+  await withApp(async ({ page, bridge }) => {
+    const group = page.locator("[data-workspace-group]").first();
+    const sidebar = page.getByRole("complementary", { name: "Tools" });
+    await sidebar.getByRole("button", { name: "Base64", exact: true }).click();
+    await replaceInput(group, "Unrelated Base64 draft");
+    await sidebar.getByRole("button", { name: "JSON", exact: true }).click();
+    bridge.clipboard = "SGVsbG8=";
+    await group.getByRole("button", { name: "Paste", exact: true }).click();
+    await group
+      .locator(".suggestions")
+      .getByRole("button", { name: "Base64" })
+      .click();
+
+    assert.equal(
+      await group
+        .getByRole("tab", { name: "Tab 2" })
+        .getAttribute("aria-selected"),
+      "true",
+    );
+    assert.equal(
+      await group.locator(".input-pane .cm-content").innerText(),
+      "SGVsbG8=",
+    );
+    assert.equal(
+      await group
+        .getByRole("button", { name: "Decode", exact: true })
+        .getAttribute("aria-pressed"),
+      "true",
+    );
+    await group.getByRole("tab", { name: "Tab 1" }).click();
+    await sidebar.getByRole("button", { name: "Base64", exact: true }).click();
+    assert.equal(
+      await group.locator(".input-pane .cm-content").innerText(),
+      "Unrelated Base64 draft",
+    );
+  });
+});
+
+test("tab switches preserve the input caret and undo history", async () => {
+  await withApp(async ({ page }) => {
+    const group = page.locator("[data-workspace-group]").first();
+    const input = group.getByRole("textbox", { name: "Input", exact: true });
+    await input.pressSequentially("abcd");
+    await input.press("ArrowLeft");
+    await input.press("ArrowLeft");
+    await group.getByRole("button", { name: "New tab", exact: true }).click();
+    await group.getByRole("tab", { name: "Tab 1", exact: true }).click();
+    await input.focus();
+    await input.press("KeyX");
+    assert.equal(await input.innerText(), "abxcd");
+    await input.press("Meta+z");
+    assert.equal(await input.innerText(), "abcd");
+    await input.press("Meta+z");
+    await input.locator(".cm-placeholder").waitFor();
+  });
+});
+
+test("the tab uses its underline for keyboard focus after renaming", async () => {
+  await withApp(async ({ page }) => {
+    const tab = (name) => page.getByRole("tab", { name, exact: true });
+    const nameInput = page.getByRole("textbox", { name: "Tab name" });
+    const original = tab("Tab 1");
+    const outline = (element) =>
+      element.evaluate((node) => getComputedStyle(node).outlineStyle);
+
+    await original.click();
+    assert.equal(await outline(original), "none");
+    await original.dblclick();
+    await nameInput.fill("Discarded");
+    await nameInput.press("Escape");
+    await original.and(page.locator(":focus")).waitFor();
+    assert.equal(await outline(original), "none");
+
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.locator('html[data-theme="dark"]').waitFor();
+    await original.dblclick();
+    await nameInput.fill("Restored");
+    const editingStyle = await nameInput.evaluate((node) => {
+      const style = getComputedStyle(node);
+      return [style.outlineStyle, style.borderTopWidth];
+    });
+    await nameInput.press("Enter");
+    const renamed = tab("Restored");
+    await renamed.and(page.locator(":focus")).waitFor();
+    assert.equal(await outline(renamed), "none");
+    assert.deepEqual(editingStyle, ["none", "0px"]);
+
+    await page.getByRole("button", { name: "New tab", exact: true }).click();
+    await tab("Tab 2").press("ArrowLeft");
+    await renamed.and(page.locator(":focus-visible")).waitFor();
+    const underline = await renamed.evaluate((node) => ({
+      shadow: getComputedStyle(node.closest(".workspace-tab")).boxShadow,
+      color: getComputedStyle(node).getPropertyValue("--focus-ring").trim(),
+    }));
+    const focusRgb = underline.color.slice(1).match(/../g).map((part) => parseInt(part, 16));
+    assert.ok(underline.shadow.includes(`rgb(${focusRgb.join(", ")})`));
+    assert.equal(await outline(renamed), "none");
+  });
+});
+
+test("sidebar and editor scrolling stay below the title bar", async () => {
+  await withApp(async ({ page }) => {
+    await page.setViewportSize({ width: 1010, height: 560 });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.locator('html[data-theme="dark"]').waitFor();
+    const group = page.locator("[data-workspace-group]").first();
+    const input = JSON.stringify(Array.from({ length: 80 }, (_, id) => id), null, 2);
+    await replaceInput(group, input);
+    await group.locator(".run-button").click();
+    await group.getByRole("button", { name: "Save", exact: true }).waitFor();
+    const titlebar = page.locator(".titlebar");
+    const initialBounds = await titlebar.boundingBox();
+
+    for (const selector of [
+      ".sidebar-tools",
+      ".input-pane .cm-scroller",
+      ".output-pane .cm-scroller",
+    ]) {
+      const panel = page.locator(selector);
+      await panel.evaluate((node) => { node.scrollTop = 0; });
+      await panel.hover();
+      await page.mouse.wheel(0, 180);
+      await page.waitForFunction(
+        (target) => document.querySelector(target).scrollTop > 0,
+        selector,
+      );
+      await panel.evaluate((node) => { node.scrollTop = node.scrollHeight; });
+      await page.mouse.wheel(0, 1200);
+      await panel.evaluate((node) => { node.scrollTop = 0; });
+      await page.mouse.wheel(0, -1200);
+      assert.deepEqual(await titlebar.boundingBox(), initialBounds);
+      assert.equal(await page.evaluate(() => window.scrollY), 0);
+    }
+
+    assert.equal(
+      await page.locator("html").evaluate((root) => getComputedStyle(root).overscrollBehaviorY),
+      "none",
+    );
+  });
+});
+
+test("the macOS drag regions leave toolbar controls interactive after resizing", async () => {
+  await withApp(async ({ page, bridge }) => {
+    if (
+      (await page.locator(".app-shell").getAttribute("data-platform")) !== "mac"
+    )
+      return;
+    async function regionsAfter(callCount) {
+      for (let attempt = 0; attempt < 50; attempt += 1) {
+        const calls = bridge.calls
+          .slice(callCount)
+          .filter((call) => call.command === "set_drag_regions");
+        if (calls.length) return calls.at(-1).args.regions;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      assert.fail("macOS title bar geometry was never sent");
+    }
+    for (const width of [1250, 810]) {
+      const callCount = bridge.calls.length;
+      await page.setViewportSize({ width, height: 800 });
+      const regions = await regionsAfter(callCount);
+      assert.ok(regions.length > 0);
+      const title = page.locator(".titlebar");
+      const bounds = await title.boundingBox();
+      const topControls = await title
+        .locator("button, label")
+        .evaluateAll((elements) =>
+          elements.map((element) => {
+            const { left, top, width, height } =
+              element.getBoundingClientRect();
+            return { x: left + width / 2, y: top + height / 2 };
+          }),
+        );
+      const contains = (region, point) =>
+        point.x >= region.x &&
+        point.x < region.x + region.width &&
+        point.y >= region.y &&
+        point.y < region.y + region.height;
+      assert.ok(
+        regions.every(
+          (region) =>
+            region.y >= bounds.y &&
+            region.y + region.height <= bounds.y + bounds.height,
+        ),
+      );
+      assert.ok(
+        topControls.every(
+          (control) => !regions.some((region) => contains(region, control)),
+        ),
+      );
+    }
+    await page.getByRole("button", { name: "Toggle tool sidebar" }).click();
+    assert.equal(
+      await page.getByRole("complementary", { name: "Tools" }).isVisible(),
+      false,
+    );
+  });
+});
+
+test("the text diff marks the two source lines and jumps to a distant change", async () => {
+  await withApp(async ({ page }) => {
+    const group = page.locator("[data-workspace-group]").first();
+    await page
+      .locator(".sidebar")
+      .getByRole("button", { name: "Text diff", exact: true })
+      .click();
+    const ahead = Array.from(
+      { length: 150 },
+      (_, index) => "Unchanged " + index,
+    );
+    await group
+      .getByRole("textbox", { name: "Original input", exact: true })
+      .fill([...ahead, "status: queued", "unchanged last line"].join("\n"));
+    await group
+      .getByRole("textbox", { name: "Changed input", exact: true })
+      .fill([...ahead, "status: sent", "unchanged last line"].join("\n"));
+    await group.locator(".run-button").click();
+    await group
+      .getByRole("button", { name: "First change", exact: true })
+      .click();
+
+    const original = group
+      .locator(".input-pane .cm-diff-removed")
+      .filter({ hasText: "status: queued" });
+    const changed = group
+      .locator(".output-pane .cm-diff-added")
+      .filter({ hasText: "status: sent" });
+    await original.waitFor();
+    await changed.waitFor();
+    assert.equal(await original.count(), 1);
+    assert.equal(await changed.count(), 1);
+    assert.notEqual(
+      await original.evaluate(
+        (element) => getComputedStyle(element).backgroundColor,
+      ),
+      await changed.evaluate(
+        (element) => getComputedStyle(element).backgroundColor,
+      ),
+    );
+    assert.equal(await group.locator(".diff-result pre").isVisible(), false);
+    await group.getByRole("button", { name: "Patch", exact: true }).click();
+    assert.match(
+      await group.locator(".diff-result pre").innerText(),
+      /\+status: sent/,
+    );
+    await group
+      .getByRole("textbox", { name: "Changed input", exact: true })
+      .fill("Replacement");
+    await group.getByText("Modified", { exact: true }).waitFor();
+    assert.match(await group.locator(".diff-result pre").innerText(), /\+status: sent/);
+    assert.equal(await group.getByRole("button", { name: "First change", exact: true }).isEnabled(), false);
+    assert.equal(await group.locator(".cm-diff-line").count(), 0);
+  });
+});
+
+test("sidebar tool icons follow the tabs and docking previews show the landing zone", async () => {
+  await withApp(async ({ page }) => {
+    const groups = page.locator("[data-workspace-group]");
+    const left = groups.first();
+    const sidebar = page.locator(".sidebar");
+    const icon = (element) =>
+      element
+        .locator("[data-tool-icon]")
+        .first()
+        .getAttribute("data-tool-icon");
+    assert.notEqual(
+      await icon(sidebar.getByRole("button", { name: "JSON", exact: true })),
+      await icon(sidebar.getByRole("button", { name: "CSS", exact: true })),
+    );
+    await left.getByRole("button", { name: "New tab", exact: true }).click();
+    await sidebar.getByRole("button", { name: "CSS", exact: true }).click();
+    const cssTab = left.getByRole("tab", { name: "Tab 2", exact: true });
+    assert.equal(
+      await icon(cssTab),
+      await icon(sidebar.getByRole("button", { name: "CSS", exact: true })),
+    );
+
+    async function beginDrag(tab) {
+      const box = await tab.boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+    }
+    const panel = await left.locator("[data-workspace-panel]").boundingBox();
+    await beginDrag(cssTab);
+    await page.mouse.move(
+      panel.x + 0.96 * panel.width,
+      panel.y + 0.4 * panel.height,
+      { steps: 10 },
+    );
+    await page.locator(".workspace-drag-ghost").waitFor();
+    await page
+      .locator(".tab-drop-preview.drop-right")
+      .getByText("Split right")
+      .waitFor();
+    await page.mouse.up();
+    const right = groups.nth(1);
+    await right.waitFor();
+    assert.equal(await page.locator(".workspace-drag-ghost").count(), 0);
+    assert.equal(
+      await icon(right.getByRole("tab", { name: "Tab 2", exact: true })),
+      await icon(sidebar.getByRole("button", { name: "CSS", exact: true })),
+    );
+
+    const leftPanel = await left
+      .locator("[data-workspace-panel]")
+      .boundingBox();
+    await beginDrag(right.getByRole("tab", { name: "Tab 2", exact: true }));
+    await page.mouse.move(
+      leftPanel.x + 0.55 * leftPanel.width,
+      leftPanel.y + 0.5 * leftPanel.height,
+      { steps: 10 },
+    );
+    await page
+      .locator(".tab-drop-preview.drop-center")
+      .getByText("Move to group")
+      .waitFor();
+    await page.mouse.up();
+    await right.waitFor({ state: "detached" });
+    assert.equal(await left.getByRole("tab").count(), 2);
+  });
+});
+
+test("Cmd+E selects the previous tab by recent use and searches across split groups", async () => {
+  await withApp(async ({ page }) => {
+    const groups = page.locator("[data-workspace-group]");
+    const left = groups.first();
+    const tab = (name) => page.getByRole("tab", { name, exact: true });
+    await left.getByRole("button", { name: "New tab", exact: true }).click();
+    await left.getByRole("button", { name: "New tab", exact: true }).click();
+    await tab("Tab 2").click();
+    await tab("Tab 1").click();
+    await page.keyboard.press("Meta+e");
+    const modal = page.getByRole("dialog", { name: "Recent tabs" });
+    await modal.waitFor();
+    assert.match(
+      await modal.getByRole("option", { selected: true }).innerText(),
+      /Tab 2/,
+    );
+    const recentSearch = modal.getByRole("combobox");
+    await recentSearch.press("ArrowDown");
+    assert.match(await modal.getByRole("option", { selected: true }).innerText(), /Tab 3/);
+    await recentSearch.press("ArrowUp");
+    await recentSearch.press("Enter");
+    await tab("Tab 2").and(page.locator(":focus")).waitFor();
+    assert.equal(await tab("Tab 2").getAttribute("aria-selected"), "true");
+
+    await drag(
+      page,
+      tab("Tab 3"),
+      left.locator("[data-workspace-panel]"),
+      0.96,
+      0.4,
+    );
+    const right = groups.nth(1);
+    await right.waitFor();
+    await tab("Tab 1").click();
+    await page.keyboard.press("Meta+e");
+    const filter = modal.getByRole("combobox");
+    await filter.fill("tab 3");
+    assert.equal(await modal.getByRole("option").count(), 1);
+    assert.match(await modal.getByRole("option").innerText(), /Group 2/);
+    await filter.press("Escape");
+    await tab("Tab 1").and(page.locator(":focus")).waitFor();
+    await page.keyboard.press("Meta+e");
+    await filter.fill("tab 3");
+    await filter.press("Enter");
+    await tab("Tab 3").and(page.locator(":focus")).waitFor();
+    assert.equal(
+      await right.evaluate((element) =>
+        element.classList.contains("is-active"),
+      ),
+      true,
+    );
+  });
+});
+
+test("language icons and conversion arrows share an aligned slot in rows and tabs", async () => {
+  await withApp(async ({ page }) => {
+    await page.setViewportSize({ width: 780, height: 640 });
+    const toggleSidebar = page.getByRole("button", { name: "Toggle tool sidebar" });
+    await toggleSidebar.click();
+    const sidebar = page.getByRole("complementary", { name: "Tools" });
+    const row = (name) => sidebar.getByRole("button", { name, exact: true });
+    const tab = (name) => page.getByRole("tab", { name, exact: true });
+    const layout = (item, label) =>
+      item.evaluate((element, labelSelector) => {
+        const origin = element.getBoundingClientRect().left;
+        const icon = element.querySelector("[data-tool-icon]").getBoundingClientRect();
+        const text = element.querySelector(labelSelector).getBoundingClientRect();
+        return { iconLeft: icon.left - origin, iconWidth: icon.width, textLeft: text.left - origin };
+      }, label);
+
+    const json = row("JSON");
+    const conversion = row("PHP to JSON");
+    const jsonRowLayout = await layout(json, ":scope > span:last-child");
+    assert.equal(jsonRowLayout.iconWidth, 20);
+    for (const name of ["HTML", "Line sort & dedupe", "PHP to JSON", "JSON to PHP"]) {
+      assert.deepEqual(await layout(row(name), ":scope > span:last-child"), jsonRowLayout);
+    }
+
+    assert.ok(await json.locator(".tool-format").evaluate((img) => img.complete && img.naturalWidth > 0));
+    const sharedArrow = await conversion.locator(".tool-conversion-icon").innerHTML();
+    for (const name of [
+      "PHP to JSON", "JSON to PHP", "YAML to JSON", "JSON to YAML",
+      "JSON to CSV", "CSV to JSON", "ASCII to Hex", "Hex to ASCII",
+      "HTML to JSX", "SVG to CSS", "cURL to code", "JSON to code",
+    ]) {
+      const icon = row(name).locator("[data-tool-icon]");
+      assert.equal(await icon.locator("img").count(), 0);
+      assert.equal(await icon.locator("svg").count(), 1);
+      assert.equal(await icon.locator(".tool-conversion-icon").innerHTML(), sharedArrow);
+    }
+
+    const original = tab("Tab 1");
+    const originalLayout = await layout(original, ".workspace-tab-label");
+    assert.equal(originalLayout.iconWidth, jsonRowLayout.iconWidth);
+    assert.equal(await original.locator(".tool-format").getAttribute("src"), await json.locator(".tool-format").getAttribute("src"));
+    await conversion.click();
+    const forward = tab("PHP to JSON · Tab 1");
+    assert.deepEqual(await layout(forward, ".workspace-tab-label"), originalLayout);
+    assert.equal(await forward.locator(".tool-conversion-icon").innerHTML(), sharedArrow);
+
+    await forward.dblclick();
+    const edit = page.getByRole("textbox", { name: "Tab name" });
+    await edit.fill("Example");
+    await edit.press("Enter");
+    await tab("PHP to JSON · Example").waitFor();
+    await toggleSidebar.click();
+    await row("JSON to PHP").click();
+    await tab("JSON to PHP · Example").waitFor();
+
+    await page.keyboard.press("Meta+e");
+    const recent = page.getByRole("option").filter({ hasText: "JSON to PHP" });
+    assert.equal(await recent.locator(".tool-conversion-icon").innerHTML(), sharedArrow);
+  });
+});

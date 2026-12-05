@@ -1,34 +1,19 @@
 .preferences-shell {
-  min-height: 100vh;
   color: var(--text);
   background: var(--bg);
 }
 
 .preferences-header {
-  padding: 37px 36px 22px;
   border-bottom: 1px solid var(--line-soft);
-  background: var(--sidebar);
 }
 
 .preferences-header h1 {
   margin: 0;
-  font-size: 22px;
-  letter-spacing: -0.03em;
 }
 
 .preferences-header p {
   margin: 5px 0 0;
   color: var(--muted);
-}
-
-.preferences-content {
-  max-width: 750px;
-  margin: 0 auto;
-  padding: 7px 36px 36px;
-}
-
-.preferences-section {
-  padding: 18px 0 6px;
 }
 
 .preferences-section h2 {
@@ -42,12 +27,8 @@
 
 .preferences-row {
   display: flex;
-  min-height: 56px;
-  gap: 18px;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line-soft);
 }
 
 .preferences-row:last-child {
@@ -64,7 +45,6 @@
 }
 
 .preferences-row strong {
-  font-size: 13px;
   font-weight: 600;
 }
 
@@ -101,6 +81,35 @@
 .preferences-row input[type="number"] {
   width: 72px;
   padding: 4px 6px;
+}
+
+.preferences-font-control {
+  width: min(250px, 55%);
+  flex-shrink: 0;
+}
+
+.preferences-font-control input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 9px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.preferences-font-control input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.preferences-font-preview {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .preferences-row select:focus-visible,
@@ -142,27 +151,12 @@
 
 .preferences-nav {
   display: flex;
-  gap: 6px;
-  padding: 10px 36px;
-  border-bottom: 1px solid var(--line-soft);
 }
 
 .preferences-nav button {
   border: 0;
-  border-radius: 6px;
-  padding: 7px 10px;
-  color: var(--muted);
   background: transparent;
   font: inherit;
-}
-
-.preferences-nav button[aria-current="page"] {
-  color: var(--text);
-  background: var(--hover);
-}
-
-.shortcut-settings {
-  padding-top: 22px;
 }
 
 .shortcut-heading {
@@ -215,16 +209,10 @@
   color: var(--error);
 }
 
-.shortcut-group {
-  margin-top: 20px;
-}
-
 .shortcut-group h3 {
   color: var(--muted);
   text-transform: uppercase;
-  font-size: 11px;
   letter-spacing: 0.08em;
-  margin: 0 0 6px;
 }
 
 .shortcut-row {
@@ -232,7 +220,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  min-height: 48px;
   padding: 8px 0;
   border-bottom: 1px solid var(--line-soft);
 }
@@ -248,7 +235,6 @@
 
 .shortcut-controls {
   display: flex;
-  gap: 7px;
 }
 
 .shortcut-controls input {
@@ -273,4 +259,406 @@
   .shortcut-controls input {
     width: 110px;
   }
+}
+
+.preferences-shell {
+  height: 100vh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.preferences-header {
+  flex: 0 0 auto;
+}
+
+.preferences-layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.preferences-nav {
+  flex: 0 0 180px;
+  flex-direction: column;
+  align-items: stretch;
+  border-right: 1px solid var(--line-soft);
+  border-bottom: 0;
+}
+
+.preferences-nav button {
+  text-align: left;
+}
+
+.preferences-content {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  overflow-y: auto;
+}
+
+.theme-preview-group {
+  border: 0;
+  padding: 0;
+  margin: 0 0 16px;
+}
+
+.theme-preview-group legend {
+  padding: 0;
+  margin: 0 0 8px;
+}
+
+.theme-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.theme-preview-option {
+  min-width: 0;
+  border: 1px solid var(--line);
+  color: var(--text);
+  background: var(--surface);
+  text-align: left;
+}
+
+.theme-preview-option[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.theme-preview-option:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.theme-preview-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow: hidden;
+  font:
+    10px/1.4 Menlo,
+    monospace;
+  white-space: nowrap;
+}
+
+.theme-preview-editor > span:nth-child(2) {
+  padding-left: 6px;
+}
+
+.theme-preview-label {
+  display: block;
+  font-weight: 600;
+}
+
+@media (max-width: 560px) {
+  .preferences-nav {
+    width: 122px;
+    flex-basis: 122px;
+    padding: 12px 6px;
+  }
+
+  .preferences-content {
+    padding: 8px 16px 28px;
+  }
+
+  .theme-preview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Settings keeps its own window layout while using the workspace palette. */
+
+.preferences-header h1 {
+  font-weight: 650;
+}
+
+.preferences-layout {
+  background: var(--bg);
+}
+
+.preferences-nav button {
+  transition:
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.preferences-nav button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.preferences-section {
+  padding: 0;
+}
+
+.preferences-section h2,
+.shortcut-heading h2 {
+  margin: 0 0 20px;
+  color: var(--text);
+  font-weight: 650;
+  text-transform: none;
+}
+
+.preferences-row {
+  border: 1px solid var(--line-soft);
+  border-bottom: 0;
+}
+
+.preferences-row + .preferences-row {
+  border-top: 1px solid var(--line-soft);
+}
+
+.preferences-section > .preferences-row:first-of-type {
+  border-radius: 10px 10px 0 0;
+}
+
+.preferences-section > .preferences-row:last-child {
+  border: 1px solid var(--line-soft);
+  border-radius: 0 0 10px 10px;
+}
+
+.preferences-row strong {
+  font-size: 13px;
+}
+
+.preferences-row button:hover,
+.shortcut-heading button:hover,
+.shortcut-controls button:hover {
+  background: var(--hover);
+}
+
+.preferences-font-preview {
+  padding-top: 6px;
+}
+
+.theme-preview-option {
+  cursor: pointer;
+  transition:
+    border-color 120ms ease,
+    transform 120ms ease;
+}
+
+.theme-preview-option:hover {
+  border-color: var(--accent);
+}
+
+.shortcut-settings {
+  padding-top: 0;
+}
+
+.shortcut-heading h2 {
+  margin-bottom: 0;
+}
+
+.shortcut-group {
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  background: var(--surface);
+}
+
+.shortcut-group h3 {
+  margin: 0;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--panel-alt);
+}
+
+.shortcut-row:last-child {
+  border-bottom: 0;
+}
+
+@media (max-width: 560px) {
+  .preferences-nav {
+    width: 122px;
+    flex-basis: 122px;
+    padding: 16px 6px;
+  }
+
+  .preferences-content {
+    padding: 20px 16px 32px;
+  }
+
+  .preferences-row {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .theme-preview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.preferences-shell {
+  font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, sans-serif);
+}
+
+.preferences-header {
+  padding: var(--space-5, 20px) var(--space-6, 24px);
+  background: var(--surface);
+}
+
+.preferences-header h1 {
+  font-size: var(--text-xl, 20px);
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+
+.preferences-header p {
+  margin-top: var(--space-1, 4px);
+  font-size: var(--text-sm, 12px);
+}
+
+.preferences-nav {
+  width: 192px;
+  flex-basis: 192px;
+  gap: var(--space-1, 4px);
+  padding: var(--space-4, 16px) var(--space-3, 12px);
+  background: color-mix(in srgb, var(--sidebar) 88%, transparent);
+}
+
+.preferences-nav button {
+  min-height: var(--control-md, 32px);
+  padding: var(--space-2, 8px) var(--space-3, 12px);
+  border-radius: var(--radius-md, 8px);
+  color: var(--muted);
+  font-size: var(--text-md, 13px);
+  font-weight: 500;
+}
+
+.preferences-nav button[aria-current="page"] {
+  color: var(--text);
+  background: var(--hover);
+  font-weight: 600;
+}
+
+.preferences-content {
+  max-width: 820px;
+  padding: var(--space-6, 24px) var(--space-8, 32px) 48px;
+}
+
+.preferences-section h2,
+.shortcut-heading h2 {
+  margin-bottom: var(--space-5, 20px);
+  font-size: var(--text-xl, 20px);
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+
+.preferences-row {
+  min-height: 64px;
+  gap: var(--space-4, 16px);
+  padding: var(--space-3, 12px) var(--space-4, 16px);
+  background: var(--surface);
+}
+
+.preferences-row strong,
+.shortcut-row label {
+  font-size: var(--text-md, 13px);
+  line-height: 1.4;
+}
+
+.preferences-row small,
+.shortcut-heading p,
+.shortcut-instructions {
+  font-size: var(--text-sm, 12px);
+  line-height: 1.5;
+}
+
+.preferences-row select,
+.preferences-row input[type="number"],
+.preferences-row button,
+.preferences-font-control input,
+.shortcut-heading button,
+.shortcut-controls button,
+.shortcut-controls input {
+  min-height: var(--control-md, 32px);
+  border-radius: var(--radius-md, 8px);
+  background: var(--panel);
+}
+
+.theme-preview-groups {
+  padding: var(--space-5, 20px) 0 var(--space-2, 8px);
+}
+
+.theme-preview-group {
+  margin-bottom: var(--space-5, 20px);
+}
+
+.theme-preview-group legend {
+  margin-bottom: var(--space-2, 8px);
+  color: var(--text);
+  font-size: var(--text-sm, 12px);
+  font-weight: 600;
+}
+
+.theme-preview-grid {
+  gap: var(--space-2, 8px);
+}
+
+.theme-preview-option {
+  padding: var(--space-1, 4px);
+  border-radius: var(--radius-lg, 12px);
+}
+
+.theme-preview-editor {
+  min-height: 72px;
+  padding: var(--space-3, 12px);
+  border-radius: var(--radius-sm, 6px);
+  font-family: var(--font-mono, Menlo, monospace);
+}
+
+.theme-preview-label {
+  padding: var(--space-2, 8px) var(--space-2, 8px) var(--space-1, 4px);
+  font-size: var(--text-sm, 12px);
+}
+
+.shortcut-group {
+  margin-top: var(--space-5, 20px);
+  border-radius: var(--radius-lg, 12px);
+}
+
+.shortcut-group h3 {
+  padding: var(--space-3, 12px) var(--space-4, 16px);
+  font-size: var(--text-xs, 11px);
+}
+
+.shortcut-row {
+  min-height: 52px;
+  margin: 0 var(--space-4, 16px);
+}
+
+.shortcut-controls {
+  gap: var(--space-2, 8px);
+}
+
+@media (max-width: 560px) {
+  .preferences-nav {
+    width: 128px;
+    flex-basis: 128px;
+    padding: var(--space-3, 12px) var(--space-1, 4px);
+  }
+
+  .preferences-content {
+    padding: var(--space-5, 20px) var(--space-4, 16px) var(--space-8, 32px);
+  }
+
+  .preferences-row {
+    gap: var(--space-2, 8px);
+    padding: var(--space-3, 12px);
+  }
+}
+
+.theme-preview-editor[data-preview-palette] {
+  background: var(--editor);
+  color: var(--text);
+}
+
+.theme-preview-key {
+  color: var(--code-key);
+}
+
+.theme-preview-string {
+  color: var(--code-string);
 }

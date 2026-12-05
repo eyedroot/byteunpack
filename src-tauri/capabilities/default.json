@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Permissions for the main application window",
   "windows": ["main"],
-  "permissions": ["core:default", "clipboard-manager:allow-read-text", "clipboard-manager:allow-write-text"]
+  "permissions": ["core:default", "core:window:allow-start-dragging", "clipboard-manager:allow-read-text", "clipboard-manager:allow-write-text"]
 }

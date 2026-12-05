@@ -2,7 +2,7 @@
 
 **English** · [한국어](docs/i18n/README.ko.md) · [日本語](docs/i18n/README.ja.md) · [简体中文](docs/i18n/README.zh-CN.md) · [繁體中文](docs/i18n/README.zh-TW.md) · [Español](docs/i18n/README.es.md) · [Français](docs/i18n/README.fr.md) · [Deutsch](docs/i18n/README.de.md) · [Português (Brasil)](docs/i18n/README.pt-BR.md)
 
-Offline developer tools for macOS. Paste data to format it, inspect a token or URL, or convert it to another representation. The Tauri 2 desktop app and the CLI share a Rust core.
+Offline developer tools for formatting, inspecting, and converting data. The desktop app uses Tauri 2, React, and CodeMirror 6. It shares the Rust tool engine with the CLI.
 
 ![ByteUnpack's JSON formatter with input and formatted output side by side](docs/screenshots/byteunpack-json.jpg)
 
@@ -12,16 +12,24 @@ Offline developer tools for macOS. Paste data to format it, inspect a token or U
 | Inspection and comparison | JWT header and claims, Unix timestamps, unified text diffs |
 | Generation | UUID v4, ULID, and hashes including SHA-256 and Keccak-256 |
 
+## Download for macOS
+
+[Download ByteUnpack 0.1.0 for Apple Silicon](https://github.com/eyedroot/byteunpack/releases/download/v0.1.0/ByteUnpack-0.1.0-macOS-arm64.zip) · [Release notes and checksum](https://github.com/eyedroot/byteunpack/releases/tag/v0.1.0)
+
+Requires macOS 14 or later. Extract `ByteUnpack.app` from the ZIP, move it to Applications, and open it. The app carries a Developer ID Application signature. Apple notarization is still outstanding.
+
 ## Desktop controls
 
+- **⌘E** opens recent tabs, ordered by last use. Type a tab name or tool, or use the arrow keys and Return.
 - **⌘K** finds tools and commands. **⌘,** opens the Settings window.
 - **⌘↵** runs the current tool. **⌘⇧V** pastes input, **⌘⇧C** copies output, and **⌘S** saves it.
 - **⌘1** switches to a single pane, **⌘2** splits side by side, and **⌘3** stacks the panes. Drag the divider to resize the panes.
-- **⌘T** opens a new tab. Double-click a tab name to rename it. **Compare tabs** lets you choose a tab's input or output on each side and show a text diff. Tab contents stay in the current app session.
-- Settings includes theme, editor font and size, automatic execution, and GitHub Releases checks. Automatic checks can be disabled. Available updates open the Releases page.
+- **⌘T** opens a new tab. Double-click a tab name to rename it. Drag a tab to the right or bottom edge of the workspace to split. The split opens each document’s input, with **Output** and **Both** controls in each group. Use **Compare tabs** in the toolbar to show a text diff. Tab contents stay in the current app session.
+- Opening a file keeps the previous output visible and marks the input **Modified**. Click **Run** to process the new file. Small edits follow the **Auto run** setting.
+- **Settings → General** includes **Check for updates automatically** and **Check now**. Update alerts open GitHub Releases for manual download and installation.
 - **⌘⇧[** and **⌘⇧]** switch between tabs. In **Settings → Keyboard shortcuts**, click a field and press a key combination to change it. Use **Clear** to unassign a shortcut or **Reset** to restore the defaults.
 
-![ByteUnpack settings with theme, editor font, layout, and update controls](docs/screenshots/byteunpack-settings.jpg)
+![ByteUnpack appearance settings with theme previews and editor font](docs/screenshots/byteunpack-settings.jpg)
 
 ## Themes
 
@@ -64,6 +72,8 @@ With the default tab bindings, `⌃⇧Tab` and `⌃Tab` also switch to the previ
 
 ![Tab navigation, editor search, and split layout shortcuts](docs/screenshots/byteunpack-shortcut-layout.jpg)
 
+[Design system](docs/design-system.md)
+
 ## Run locally
 
 For the desktop app, use an Apple Silicon Mac with macOS 14 or later, Xcode Command Line Tools, Rust, and Node.js 24 LTS. Run from the repository root.
@@ -81,6 +91,13 @@ app="src-tauri/target/release/bundle/macos/ByteUnpack.app"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 open "$app"
+```
+
+For Windows, install the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) and run the commands below from a Windows developer environment. The platform configuration builds an NSIS installer. App shortcuts use **Ctrl** on Windows.
+
+```powershell
+npm ci
+npm run tauri -- build
 ```
 
 Use the same tools from your terminal.

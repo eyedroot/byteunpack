@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   bindingFromEvent,
   defaultShortcuts,
@@ -52,6 +52,39 @@ describe("keyboard shortcuts", () => {
     ).toBe("splitVertical");
     expect(nativeShortcut(defaultShortcuts.showApp)).toBe("Super+Shift+KeyU");
     expect(displayShortcut(defaultShortcuts.showApp)).toBe("⌘ ⇧ U");
+  });
+
+  it("opens editor groups in either direction and respects earlier custom bindings", () => {
+    expect(
+      findShortcutAction(
+        defaultShortcuts,
+        event("Backslash", { metaKey: true }),
+      ),
+    ).toBe("splitGroupRight");
+    expect(
+      findShortcutAction(
+        defaultShortcuts,
+        event("Backslash", { metaKey: true, altKey: true }),
+      ),
+    ).toBe("splitGroupDown");
+    const restored = normalizeShortcuts({ compareTabs: "Meta+Backslash" });
+    expect(restored.compareTabs).toBe("Meta+Backslash");
+    expect(restored.splitGroupRight).toBeNull();
+  });
+
+  it("uses Control on Windows while keeping saved Command defaults portable", () => {
+    vi.stubGlobal("navigator", { platform: "Win32" });
+    try {
+      expect(findShortcutAction(defaultShortcuts, event("KeyK", { ctrlKey: true }))).toBe("toolSearch");
+      expect(findShortcutAction(defaultShortcuts, event("Tab", { ctrlKey: true }))).toBe("nextTab");
+      expect(displayShortcut(defaultShortcuts.toolSearch)).toBe("Ctrl+K");
+      expect(nativeShortcut(defaultShortcuts.showApp)).toBe("Ctrl+Shift+KeyU");
+      expect(validateShortcut("renameTab", "Ctrl+KeyK", defaultShortcuts)).toContain("Find tools");
+      expect(validateShortcut("renameTab", "Ctrl+KeyC", defaultShortcuts)).toContain("Windows");
+      expect(normalizeShortcuts({ renameTab: "Ctrl+KeyK" }).renameTab).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("accepts modifier combinations and ignores IME, lone modifiers and ordinary typing", () => {

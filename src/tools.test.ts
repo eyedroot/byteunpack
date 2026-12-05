@@ -22,6 +22,10 @@ describe("tool catalog", () => {
     expect(tools.every((tool) => tool.modes.length > 0)).toBe(true);
   });
 
+  it("assigns a distinct icon to every tool", () => {
+    expect(new Set(tools.map((tool) => tool.icon)).size).toBe(tools.length);
+  });
+
   it("serializes options with the types the Rust tools expect", () => {
     expect(JSON.parse(secondaryInput("json-csv", "", {}, "")!)).toEqual({
       delimiter: ",",
@@ -32,7 +36,9 @@ describe("tool catalog", () => {
       filter: "",
       case_sensitive: false,
     });
-    expect(secondaryInput("jwt", "inspect", { key: "test" }, "")).toBeUndefined();
+    expect(
+      secondaryInput("jwt", "inspect", { key: "test" }, ""),
+    ).toBeUndefined();
     expect(secondaryInput("diff", "", { key: "test" }, "after")).toBe("after");
   });
 });

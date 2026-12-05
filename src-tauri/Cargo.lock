@@ -606,7 +606,13 @@ name = "byteunpack-desktop"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "block2",
  "byteunpack-core",
+ "core-foundation",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "regex",
  "reqwest 0.12.28",
  "semver",
  "serde",
@@ -617,6 +623,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-global-shortcut",
  "tauri-plugin-opener",
+ "tokio",
 ]
 
 [[package]]

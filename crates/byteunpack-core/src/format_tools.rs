@@ -150,18 +150,24 @@ fn css_format(tool: &str, input: &str, mode: &str) -> Result<String, ToolError> 
     let formatted =
         malva::format_text(input, syntax, &Default::default()).map_err(|e| error(e.to_string()))?;
     if mode == "minify" {
-        if formatted.contains(['\'', '"', '\\'])
+        let reduced = if formatted.contains(['\'', '"', '\\'])
             || formatted.contains("/*")
             || formatted.contains("//")
             || formatted.contains("--")
         {
-            return Ok(formatted);
+            formatted
+        } else {
+            formatted
+                .lines()
+                .map(str::trim)
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        if reduced.len() < input.len() {
+            Ok(reduced)
+        } else {
+            Ok(input.to_owned())
         }
-        Ok(formatted
-            .lines()
-            .map(str::trim)
-            .collect::<Vec<_>>()
-            .join("\n"))
     } else {
         Ok(formatted)
     }
@@ -291,6 +297,7 @@ struct CurlRequest {
     headers: Vec<(String, String)>,
     body: Option<String>,
     follow_redirects: bool,
+    explicit_method: bool,
 }
 
 fn parse_curl(input: &str) -> Result<CurlRequest, ToolError> {
@@ -303,6 +310,7 @@ fn parse_curl(input: &str) -> Result<CurlRequest, ToolError> {
     while let Some(token) = iter.next() {
         match token.as_str() {
             "-X" | "--request" => {
+                request.explicit_method = true;
                 request.method = iter
                     .next()
                     .ok_or_else(|| error("Missing request method"))?
@@ -357,6 +365,22 @@ fn parse_curl(input: &str) -> Result<CurlRequest, ToolError> {
         }
         .into();
     }
+    if request.explicit_method && request.follow_redirects && request.method != "GET" {
+        return Err(error(
+            "Combining an explicit non-GET method with redirect following is not supported",
+        ));
+    }
+    if request.body.is_some()
+        && !request
+            .headers
+            .iter()
+            .any(|(name, _)| name.eq_ignore_ascii_case("content-type"))
+    {
+        request.headers.push((
+            "Content-Type".into(),
+            "application/x-www-form-urlencoded".into(),
+        ));
+    }
     if !request
         .method
         .bytes()
@@ -405,9 +429,18 @@ fn curl_to_code(input: &str, mode: &str) -> Result<String, ToolError> {
     let headers_json = serde_json::to_string_pretty(&headers).map_err(|e| error(e.to_string()))?;
     match mode {
         "" | "javascript" | "fetch" | "node" => {
+            if request.body.is_some()
+                && (request.method.eq_ignore_ascii_case("GET")
+                    || request.method.eq_ignore_ascii_case("HEAD"))
+            {
+                return Err(error("Fetch does not support a GET or HEAD request body"));
+            }
             let mut fields = vec![format!("method: {}", quoted(&request.method))];
             if !headers.is_empty() {
                 fields.push(format!("headers: {headers_json}"));
+            }
+            if !request.follow_redirects {
+                fields.push("redirect: \"manual\"".into());
             }
             if let Some(body) = &request.body {
                 fields.push(format!("body: {}", quoted(body)));
@@ -416,6 +449,9 @@ fn curl_to_code(input: &str, mode: &str) -> Result<String, ToolError> {
         }
         "python" => {
             let mut args = vec![quoted(&request.method), quoted(&request.url)];
+            if !request.follow_redirects {
+                args.push("allow_redirects=False".into());
+            }
             if !headers.is_empty() {
                 args.push(format!("headers={headers_json}"));
             }
@@ -428,16 +464,17 @@ fn curl_to_code(input: &str, mode: &str) -> Result<String, ToolError> {
             ))
         }
         "rust" => {
-            let mut code = format!("let client = reqwest::Client::new();\nlet request = client.request(reqwest::Method::from_bytes({}.as_bytes())?, {})", quoted(&request.method), quoted(&request.url));
+            let client = if request.follow_redirects {
+                "reqwest::Client::new()"
+            } else {
+                "reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).build()?"
+            };
+            let mut code = format!("let client = {client};\nlet request = client.request(reqwest::Method::from_bytes({:?}.as_bytes())?, {:?})", request.method, request.url);
             for (name, value) in &request.headers {
-                code.push_str(&format!(
-                    "\n    .header({}, {})",
-                    quoted(name),
-                    quoted(value)
-                ));
+                code.push_str(&format!("\n    .header({name:?}, {value:?})"));
             }
             if let Some(body) = &request.body {
-                code.push_str(&format!("\n    .body({})", quoted(body)));
+                code.push_str(&format!("\n    .body({body:?})"));
             }
             code.push_str(
                 ";\nlet response = request.send().await?;\nlet body = response.text().await?;",
@@ -508,11 +545,10 @@ fn json_to_code(input: &str, mode: &str) -> Result<String, ToolError> {
         "" | "typescript" => {
             let mut definitions = Vec::new();
             let ty = typescript_type(&value, "Root", &mut definitions);
-            if definitions.is_empty() {
-                Ok(format!("export type Root = {ty};"))
-            } else {
-                Ok(definitions.join("\n\n"))
+            if ty != "Root" {
+                definitions.push(format!("export type Root = {ty};"));
             }
+            Ok(definitions.join("\n\n"))
         }
         "rust" => Ok(format!(
             "let value: serde_json::Value = serde_json::from_str({:?})?;",
@@ -653,6 +689,24 @@ console.log(x);"#;
         );
         assert!(curl_to_code("curl https://example.com -o /tmp/result", "fetch").is_err());
         assert!(curl_to_code("curl https://example.com --data @secret", "fetch").is_err());
+        assert!(curl_to_code("curl -L -X POST --data value https://example.com", "fetch").is_err());
+        assert!(curl_to_code("curl -X GET --data value https://example.com", "fetch").is_err());
+        let default_type = curl_to_code("curl --data value https://example.com", "fetch").unwrap();
+        assert!(default_type.contains("application/x-www-form-urlencoded"));
+        for mode in ["fetch", "node", "python", "rust"] {
+            let without_redirects = curl_to_code("curl https://example.com", mode).unwrap();
+            let with_redirects = curl_to_code("curl -L https://example.com", mode).unwrap();
+            let marker = match mode {
+                "python" => "allow_redirects=False",
+                "rust" => "reqwest::redirect::Policy::none()",
+                _ => "redirect: \"manual\"",
+            };
+            assert!(without_redirects.contains(marker));
+            assert!(!with_redirects.contains(marker));
+        }
+        let rust_code =
+            curl_to_code("curl --data-raw '\u{1}' https://example.com", "rust").unwrap();
+        assert!(rust_code.contains(r"\u{1}"));
     }
 
     #[test]
@@ -691,5 +745,7 @@ console.log(x);"#;
         let code = json_to_code(r#"{"foo-bar":true,"items":[1,"x"]}"#, "typescript").unwrap();
         assert!(code.contains("\"foo-bar\": boolean;"));
         assert!(code.contains("(number | string)[]"));
+        let code = json_to_code(r#"[{"name":"a"},{"name":"b"}]"#, "typescript").unwrap();
+        assert!(code.contains("export type Root = (RootItem | RootItem1)[];"));
     }
 }

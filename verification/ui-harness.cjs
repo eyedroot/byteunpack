@@ -1,0 +1,192 @@
+const { webkit } = require("playwright");
+const { execFile } = require("node:child_process");
+const { readFile, readdir } = require("node:fs/promises");
+const path = require("node:path");
+
+const root = path.resolve(__dirname, "..");
+const url = "http://byteunpack.test";
+function runTool({ tool, input, options }) {
+  const args = ["run", tool];
+  for (const field of ["mode", "secondary"]) {
+    if (options[field] != null) args.push("--" + field + "=" + options[field]);
+  }
+  return new Promise((resolve, reject) => {
+    const child = execFile(
+      path.join(root, "target/debug/byteunpack"),
+      args,
+      { timeout: 20000, maxBuffer: 64 * 1024 * 1024 },
+      (error, stdout, stderr) => {
+        if (error) reject(new Error(stderr.trim() || error.message));
+        else resolve(stdout);
+      },
+    );
+    child.stdin.on("error", (error) => {
+      if (error.code !== "EPIPE") reject(error);
+    });
+    child.stdin.end(input);
+  });
+}
+
+async function withApp(test) {
+  const dist = path.join(root, "dist");
+  const files = [
+    "index.html",
+    ...(await readdir(path.join(dist, "assets"))).map(
+      (name) => "assets/" + name,
+    ),
+  ];
+  const resources = new Map(
+    await Promise.all(
+      files.map(async (file) => [file, await readFile(path.join(dist, file))]),
+    ),
+  );
+  const browser = await webkit.launch();
+  try {
+    const context = await browser.newContext({
+      viewport: { width: 1350, height: 850 },
+    });
+    context.setDefaultTimeout(5000);
+    const bridge = {
+      clipboard: "",
+      calls: [],
+      saves: [],
+      update: { current: "0.1.2", latest: null, updateAvailable: false },
+    };
+    const pageErrors = [];
+    context.on("page", (page) =>
+      page.on("pageerror", (error) => pageErrors.push(error.message)),
+    );
+    await context.route("**/*", async (route) => {
+      const resource = new URL(route.request().url());
+      if (resource.origin !== url) return route.abort();
+      const file =
+        resource.pathname === "/" ? "index.html" : resource.pathname.slice(1);
+      if (!resources.has(file)) return route.abort();
+      const mime = {
+        ".html": "text/html",
+        ".js": "application/javascript",
+        ".css": "text/css",
+      };
+      await route.fulfill({
+        body: resources.get(file),
+        contentType: mime[path.extname(file)],
+      });
+    });
+    await context.exposeBinding(
+      "desktopInvoke",
+      async ({ page }, command, args = {}) => {
+        bridge.calls.push({ command, args });
+        switch (command) {
+          case "run_tool":
+            return runTool(args);
+          case "plugin:clipboard-manager|read_text":
+            return bridge.readClipboard
+              ? bridge.readClipboard()
+              : bridge.clipboard;
+          case "plugin:clipboard-manager|write_text":
+            bridge.clipboard = args.text;
+            return;
+          case "save_output":
+            bridge.saves.push(args);
+            return true;
+          case "open_settings": {
+            const settings =
+              context.pages().find((p) => p.url().endsWith("#settings")) ??
+              (await context.newPage());
+            if (!settings.url().endsWith("#settings"))
+              await settings.goto(url + "/#settings");
+            await settings.bringToFront();
+            return;
+          }
+          case "set_drag_regions":
+            return;
+          case "set_activation_shortcut":
+            return;
+          case "installed_font_families":
+            return ["Menlo", "Monaco"];
+          case "installed_font_data":
+            return null;
+          case "check_for_updates":
+            if (bridge.update instanceof Error) throw bridge.update;
+            return bridge.update;
+          case "open_releases":
+            return;
+          case "plugin:event|listen":
+            return args.handler;
+          case "plugin:event|unlisten":
+            return;
+          case "plugin:event|emit":
+            await Promise.all(
+              context
+                .pages()
+                .filter((p) => !p.isClosed())
+                .map((p) =>
+                  p.evaluate(
+                    (args) =>
+                      window.dispatchEvent(
+                        new CustomEvent("fixture-event", { detail: args }),
+                      ),
+                    args,
+                  ),
+                ),
+            );
+            return;
+          default:
+            throw new Error("Unexpected native command: " + command);
+        }
+      },
+    );
+    await context.addInitScript(() => {
+      if (location.origin !== "http://byteunpack.test") return;
+      if (!localStorage.getItem("byteunpack-preferences")) {
+        localStorage.setItem(
+          "byteunpack-preferences",
+          JSON.stringify({ autoRun: false, autoUpdate: false }),
+        );
+      }
+      const callbacks = new Map(),
+        listeners = new Map();
+      let nextId = 0;
+      window.__TAURI_INTERNALS__ = {
+        transformCallback(fn) {
+          callbacks.set(++nextId, fn);
+          return nextId;
+        },
+        unregisterCallback(id) {
+          callbacks.delete(id);
+        },
+        async invoke(cmd, args = {}) {
+          if (cmd === "plugin:event|listen")
+            listeners.set(args.handler, args.event);
+          if (cmd === "plugin:event|unlisten") listeners.delete(args.eventId);
+          try {
+            return await window.desktopInvoke(cmd, args);
+          } catch (error) {
+            throw error.message;
+          }
+        },
+      };
+      window.__TAURI_EVENT_PLUGIN_INTERNALS__ = {
+        unregisterListener(event, id) {
+          listeners.delete(id);
+        },
+      };
+      window.addEventListener("fixture-event", ({ detail }) => {
+        for (const [id, name] of listeners) {
+          if (name === detail.event)
+            callbacks.get(id)?.({ event: name, id, payload: detail.payload });
+        }
+      });
+    });
+    const page = await context.newPage();
+    await page.goto(url);
+    await page.getByRole("tab").first().waitFor();
+    await test({ page, context, url, bridge });
+    if (pageErrors.length)
+      throw Error("WebKit page errors: " + pageErrors.join("\n"));
+  } finally {
+    await browser.close();
+  }
+}
+
+module.exports = { withApp };

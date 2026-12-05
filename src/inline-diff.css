@@ -1,0 +1,44 @@
+:root {
+  --diff-added: #e5f4e8;
+  --diff-added-bar: #2c8050;
+  --diff-removed: #fbe9e9;
+  --diff-removed-bar: #bc4249;
+}
+
+:root[data-theme="dark"] {
+  --diff-added: #193b2b;
+  --diff-added-bar: #61c98a;
+  --diff-removed: #4a252b;
+  --diff-removed-bar: #ec858b;
+}
+
+.editor .cm-line.cm-diff-line {
+  box-shadow: inset 3px 0 var(--diff-marker);
+}
+
+.editor .cm-line.cm-diff-removed {
+  --diff-marker: var(--diff-removed-bar);
+  background-color: var(--diff-removed);
+}
+
+.editor .cm-line.cm-diff-added {
+  --diff-marker: var(--diff-added-bar);
+  background-color: var(--diff-added);
+}
+
+.editor .cm-diff-markers {
+  width: 16px;
+  text-align: center;
+}
+.editor .cm-diff-markers .cm-gutterElement {
+  padding-inline: 0;
+}
+.diff-marker {
+  font-weight: 700;
+}
+.diff-marker--removed {
+  color: var(--diff-removed-bar);
+}
+.diff-marker--added {
+  color: var(--diff-added-bar);
+}

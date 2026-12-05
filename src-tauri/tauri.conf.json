@@ -5,8 +5,8 @@
   "identifier": "app.byteunpack.desktop",
   "build": { "beforeDevCommand": "npm run dev", "devUrl": "http://127.0.0.1:1420", "beforeBuildCommand": "npm run build", "frontendDist": "../dist" },
   "app": {
-    "windows": [{ "title": "ByteUnpack", "width": 1160, "height": 760, "minWidth": 780, "minHeight": 560, "titleBarStyle": "Overlay", "hiddenTitle": true }],
-    "security": { "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: data:; connect-src ipc: http://ipc.localhost" }
+    "windows": [{ "title": "ByteUnpack", "width": 1160, "height": 760, "minWidth": 780, "minHeight": 560, "titleBarStyle": "Overlay", "trafficLightPosition": { "x": 15, "y": 26 }, "hiddenTitle": true }],
+    "security": { "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' asset: data:; connect-src ipc: http://ipc.localhost" }
   },
   "bundle": { "active": true, "targets": ["app"], "icon": ["icons/icon.png", "icons/icon.icns"], "macOS": { "minimumSystemVersion": "14.0" } }
 }

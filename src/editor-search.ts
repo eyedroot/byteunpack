@@ -11,7 +11,10 @@ export const editorSearchKeys = keymap.of(
 export function focusedWorkspaceEditor(): EditorView | null {
   const active = document.activeElement?.closest(".main .cm-editor");
   if (active instanceof HTMLElement) return EditorView.findFromDOM(active);
-  const editors = document.querySelectorAll<HTMLElement>(".main .cm-editor");
+  const group = document.querySelector(".workspace-group.is-active");
+  const editors = (group ?? document).querySelectorAll<HTMLElement>(
+    ".main .cm-editor",
+  );
   const visible = Array.from(editors).find(
     (editor) => editor.getClientRects().length > 0,
   );

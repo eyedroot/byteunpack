@@ -6,6 +6,7 @@ import CodeMirror from "@uiw/react-codemirror";
 import { ArrowLeftRight, X } from "lucide-react";
 import { editorThemes } from "./editor-theme";
 import { editorSearchKeys } from "./editor-search";
+import { diffLineDecorations, parseDiffLines } from "./inline-diff";
 import type { WorkspaceTab } from "./workspace-tabs";
 import "./tab-comparison.css";
 
@@ -72,7 +73,11 @@ export function TabComparison({
   });
   const [split, setSplit] = useState(50);
   const [showDiff, setShowDiff] = useState(false);
-  const [diff, setDiff] = useState("");
+  const [result, setResult] = useState<{
+    patch: string;
+    left: string;
+    right: string;
+  } | null>(null);
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
   const generation = useRef(0);
@@ -91,6 +96,13 @@ export function TabComparison({
     resolved?.right.source ?? "input",
   );
 
+  const patch =
+    result && result.left === leftValue && result.right === rightValue
+      ? result.patch
+      : undefined;
+  const diffLines =
+    showDiff && patch !== undefined ? parseDiffLines(patch) : null;
+
   useEffect(() => {
     if (!resolved) return;
     setLeftSelection((current) =>
@@ -104,7 +116,7 @@ export function TabComparison({
   useEffect(() => {
     const request = ++generation.current;
     if (!showDiff || leftValue === undefined || rightValue === undefined) {
-      setDiff("");
+      setResult(null);
       setError("");
       setRunning(false);
       return;
@@ -118,11 +130,12 @@ export function TabComparison({
         options: { mode: "compare", secondary: rightValue },
       })
         .then((result) => {
-          if (request === generation.current) setDiff(result);
+          if (request === generation.current)
+            setResult({ patch: result, left: leftValue, right: rightValue });
         })
         .catch((reason) => {
           if (request === generation.current) {
-            setDiff("");
+            setResult(null);
             setError(String(reason));
           }
         })
@@ -211,11 +224,18 @@ export function TabComparison({
               value={value}
               height="100%"
               theme={editorThemes[theme]}
-              extensions={
-                tab.toolId === "json"
-                  ? [json(), EditorView.lineWrapping, editorSearchKeys]
-                  : [EditorView.lineWrapping, editorSearchKeys]
-              }
+              extensions={[
+                ...(tab.toolId === "json" ? [json()] : []),
+                EditorView.lineWrapping,
+                editorSearchKeys,
+                EditorView.contentAttributes.of({ tabindex: "0", "aria-label": side + " comparison" }),
+                ...(diffLines
+                  ? diffLineDecorations(
+                      side === "Left" ? diffLines.original : diffLines.changed,
+                      side === "Left" ? "removed" : "added",
+                    )
+                  : []),
+              ]}
               editable={false}
               readOnly
               placeholder="Empty input"
@@ -337,10 +357,10 @@ export function TabComparison({
             <p className="error" role="alert">
               {error}
             </p>
-          ) : running ? (
+          ) : running || patch === undefined ? (
             <p>Comparing…</p>
           ) : (
-            <pre>{diff || "No differences"}</pre>
+            <pre>{patch || "No differences"}</pre>
           )}
         </div>
       )}

@@ -1,0 +1,1722 @@
+[
+  {
+    "tool": "json",
+    "mode": "format",
+    "input": "{\"b\":2,\"a\":1}",
+    "expect": {
+      "kind": "json",
+      "value": {
+        "a": 1,
+        "b": 2
+      }
+    }
+  },
+  {
+    "tool": "json",
+    "mode": "sort",
+    "input": "{\"b\":2,\"a\":1}",
+    "expect": {
+      "kind": "json",
+      "value": {
+        "a": 1,
+        "b": 2
+      }
+    }
+  },
+  {
+    "tool": "json",
+    "mode": "minify",
+    "input": "{ \"x\": 1 }",
+    "expect": {
+      "kind": "equals",
+      "value": "{\"x\":1}"
+    }
+  },
+  {
+    "tool": "json",
+    "mode": "validate",
+    "input": "{\"x\":1}",
+    "expect": {
+      "kind": "equals",
+      "value": "Valid JSON"
+    }
+  },
+  {
+    "tool": "json",
+    "mode": "path",
+    "input": "{\"items\":[{\"id\":1},{\"id\":2}]}",
+    "expect": {
+      "kind": "json",
+      "value": [
+        1,
+        2
+      ]
+    },
+    "secondary": "$.items[*].id"
+  },
+  {
+    "tool": "json",
+    "mode": "jsonl",
+    "input": "{\"id\":1}\n{\"id\":2}",
+    "expect": {
+      "kind": "json",
+      "value": [
+        {
+          "id": 1
+        },
+        {
+          "id": 2
+        }
+      ]
+    }
+  },
+  {
+    "tool": "json",
+    "mode": "format",
+    "input": "{",
+    "expect": {
+      "kind": "error",
+      "value": ""
+    }
+  },
+  {
+    "tool": "html-format",
+    "mode": "format",
+    "input": "<div>  <p>Hello</p>\n  <p>World</p>  </div>",
+    "expect": {
+      "kind": "equals",
+      "value": "<div>\n  <p>Hello</p>\n  <p>World</p>\n</div>\n"
+    }
+  },
+  {
+    "tool": "html-format",
+    "mode": "minify",
+    "input": "<div>  <p>Hello</p>\n  <p>World</p>  </div>",
+    "expect": {
+      "kind": "equals",
+      "value": "<div>  <p>Hello</p>\n  <p>World</p>  </div>"
+    }
+  },
+  {
+    "tool": "css-format",
+    "mode": "format",
+    "input": "body { color: navy; margin: 0; }",
+    "expect": {
+      "kind": "equals",
+      "value": "body {\n  color: navy;\n  margin: 0;\n}\n"
+    }
+  },
+  {
+    "tool": "css-format",
+    "mode": "minify",
+    "input": "body {\n    color: navy;\n    margin: 0;\n    }",
+    "expect": {
+      "kind": "equals",
+      "value": "body {\ncolor: navy;\nmargin: 0;\n}"
+    }
+  },
+  {
+    "tool": "js-format",
+    "mode": "format",
+    "input": "const  answer = 42;\nconsole.log(answer);",
+    "expect": {
+      "kind": "equals",
+      "value": "const answer = 42;\nconsole.log(answer);\n"
+    }
+  },
+  {
+    "tool": "js-format",
+    "mode": "minify",
+    "input": "const  answer = 42;\nconsole.log(answer);",
+    "expect": {
+      "kind": "equals",
+      "value": "const answer=42;console.log(answer)"
+    }
+  },
+  {
+    "tool": "erb-format",
+    "mode": "format",
+    "input": "<div>\n  <p><%= name %></p>\n</div>",
+    "expect": {
+      "kind": "equals",
+      "value": "<div>\n  <p><%= name %></p>\n</div>"
+    }
+  },
+  {
+    "tool": "erb-format",
+    "mode": "minify",
+    "input": "<div>\n  <p><%= name %></p>\n</div>",
+    "expect": {
+      "kind": "equals",
+      "value": "<div>\n  <p><%= name %></p>\n</div>"
+    }
+  },
+  {
+    "tool": "less-format",
+    "mode": "format",
+    "input": "@accent: #005fa3;\nbody { color: @accent; }",
+    "expect": {
+      "kind": "equals",
+      "value": "@accent: #005fa3;\nbody {\n  color: @accent;\n}\n"
+    }
+  },
+  {
+    "tool": "less-format",
+    "mode": "minify",
+    "input": "@accent: #005fa3;\nbody {\n    color: @accent;\n    }",
+    "expect": {
+      "kind": "equals",
+      "value": "@accent: #005fa3;\nbody {\ncolor: @accent;\n}"
+    }
+  },
+  {
+    "tool": "scss-format",
+    "mode": "format",
+    "input": "$accent: #005fa3;\nbody { color: $accent; }",
+    "expect": {
+      "kind": "equals",
+      "value": "$accent: #005fa3;\nbody {\n  color: $accent;\n}\n"
+    }
+  },
+  {
+    "tool": "scss-format",
+    "mode": "minify",
+    "input": "$accent: #005fa3;\nbody {\n    color: $accent;\n    }",
+    "expect": {
+      "kind": "equals",
+      "value": "$accent: #005fa3;\nbody {\ncolor: $accent;\n}"
+    }
+  },
+  {
+    "tool": "xml-format",
+    "mode": "format",
+    "input": "<root>\n  <item>Hi</item>\n  <other>Bye</other>\n</root>",
+    "expect": {
+      "kind": "equals",
+      "value": "<root>\n  <item>Hi</item>\n  <other>Bye</other>\n</root>\n"
+    }
+  },
+  {
+    "tool": "xml-format",
+    "mode": "minify",
+    "input": "<root>\n  <item>Hi</item>\n  <other>Bye</other>\n</root>",
+    "expect": {
+      "kind": "equals",
+      "value": "<root>\n  <item>Hi</item>\n  <other>Bye</other>\n</root>"
+    }
+  },
+  {
+    "tool": "sql-format",
+    "mode": "generic",
+    "input": "select id from events;",
+    "expect": {
+      "kind": "contains",
+      "value": "events"
+    }
+  },
+  {
+    "tool": "sql-format",
+    "mode": "mysql",
+    "input": "select id from events;",
+    "expect": {
+      "kind": "contains",
+      "value": "events"
+    }
+  },
+  {
+    "tool": "sql-format",
+    "mode": "mariadb",
+    "input": "select id from events;",
+    "expect": {
+      "kind": "contains",
+      "value": "events"
+    }
+  },
+  {
+    "tool": "sql-format",
+    "mode": "postgres",
+    "input": "select id from events;",
+    "expect": {
+      "kind": "contains",
+      "value": "events"
+    }
+  },
+  {
+    "tool": "sql-format",
+    "mode": "plsql",
+    "input": "select id from events;",
+    "expect": {
+      "kind": "contains",
+      "value": "events"
+    }
+  },
+  {
+    "tool": "lines",
+    "mode": "sort",
+    "input": "b\na\na",
+    "expect": {
+      "kind": "equals",
+      "value": "a\na\nb"
+    }
+  },
+  {
+    "tool": "lines",
+    "mode": "reverse",
+    "input": "b\na\na",
+    "expect": {
+      "kind": "equals",
+      "value": "a\na\nb"
+    }
+  },
+  {
+    "tool": "lines",
+    "mode": "dedupe",
+    "input": "b\na\na",
+    "expect": {
+      "kind": "equals",
+      "value": "b\na"
+    }
+  },
+  {
+    "tool": "lines",
+    "mode": "sort-dedupe",
+    "input": "b\na\na",
+    "expect": {
+      "kind": "equals",
+      "value": "a\nb"
+    }
+  },
+  {
+    "tool": "yaml-json",
+    "mode": "format",
+    "input": "name: ByteUnpack",
+    "expect": {
+      "kind": "json",
+      "value": {
+        "name": "ByteUnpack"
+      }
+    }
+  },
+  {
+    "tool": "yaml-json",
+    "mode": "minify",
+    "input": "name: ByteUnpack",
+    "expect": {
+      "kind": "json",
+      "value": {
+        "name": "ByteUnpack"
+      }
+    }
+  },
+  {
+    "tool": "json-yaml",
+    "mode": "",
+    "input": "{\"name\":\"ByteUnpack\"}",
+    "expect": {
+      "kind": "contains",
+      "value": "name: ByteUnpack"
+    }
+  },
+  {
+    "tool": "json-csv",
+    "mode": "",
+    "input": "[{\"name\":\"Ada\"},{\"name\":\"Bob\"}]",
+    "expect": {
+      "kind": "contains",
+      "value": "Ada"
+    }
+  },
+  {
+    "tool": "csv-json",
+    "mode": "format",
+    "input": "name\nAda\nBob",
+    "expect": {
+      "kind": "json",
+      "value": [
+        {
+          "name": "Ada"
+        },
+        {
+          "name": "Bob"
+        }
+      ]
+    }
+  },
+  {
+    "tool": "csv-json",
+    "mode": "minify",
+    "input": "name\nAda\nBob",
+    "expect": {
+      "kind": "json",
+      "value": [
+        {
+          "name": "Ada"
+        },
+        {
+          "name": "Bob"
+        }
+      ]
+    }
+  },
+  {
+    "tool": "number-base",
+    "mode": "hex",
+    "input": "255",
+    "expect": {
+      "kind": "equals",
+      "value": "ff"
+    }
+  },
+  {
+    "tool": "number-base",
+    "mode": "bin",
+    "input": "255",
+    "expect": {
+      "kind": "equals",
+      "value": "11111111"
+    }
+  },
+  {
+    "tool": "number-base",
+    "mode": "oct",
+    "input": "255",
+    "expect": {
+      "kind": "equals",
+      "value": "377"
+    }
+  },
+  {
+    "tool": "number-base",
+    "mode": "dec",
+    "input": "255",
+    "expect": {
+      "kind": "equals",
+      "value": "255"
+    }
+  },
+  {
+    "tool": "case",
+    "mode": "camel",
+    "input": "Hello World",
+    "expect": {
+      "kind": "equals",
+      "value": "helloWorld"
+    }
+  },
+  {
+    "tool": "case",
+    "mode": "pascal",
+    "input": "Hello World",
+    "expect": {
+      "kind": "equals",
+      "value": "HelloWorld"
+    }
+  },
+  {
+    "tool": "case",
+    "mode": "snake",
+    "input": "Hello World",
+    "expect": {
+      "kind": "equals",
+      "value": "hello_world"
+    }
+  },
+  {
+    "tool": "case",
+    "mode": "kebab",
+    "input": "Hello World",
+    "expect": {
+      "kind": "equals",
+      "value": "hello-world"
+    }
+  },
+  {
+    "tool": "case",
+    "mode": "constant",
+    "input": "Hello World",
+    "expect": {
+      "kind": "equals",
+      "value": "HELLO_WORLD"
+    }
+  },
+  {
+    "tool": "case",
+    "mode": "title",
+    "input": "Hello World",
+    "expect": {
+      "kind": "equals",
+      "value": "Hello World"
+    }
+  },
+  {
+    "tool": "case",
+    "mode": "lower",
+    "input": "Hello World",
+    "expect": {
+      "kind": "equals",
+      "value": "hello world"
+    }
+  },
+  {
+    "tool": "case",
+    "mode": "upper",
+    "input": "Hello World",
+    "expect": {
+      "kind": "equals",
+      "value": "HELLO WORLD"
+    }
+  },
+  {
+    "tool": "color",
+    "mode": "",
+    "input": "#ff0000",
+    "expect": {
+      "kind": "contains",
+      "value": "#FF0000"
+    }
+  },
+  {
+    "tool": "php-json",
+    "mode": "",
+    "input": "[\"name\" => \"Ada\"]",
+    "expect": {
+      "kind": "json",
+      "value": {
+        "name": "Ada"
+      }
+    }
+  },
+  {
+    "tool": "json-php",
+    "mode": "",
+    "input": "{\"name\":\"Ada\"}",
+    "expect": {
+      "kind": "contains",
+      "value": "Ada"
+    }
+  },
+  {
+    "tool": "base64",
+    "mode": "encode",
+    "input": "안녕",
+    "expect": {
+      "kind": "equals",
+      "value": "7JWI64WV"
+    }
+  },
+  {
+    "tool": "base64",
+    "mode": "decode",
+    "input": "7JWI64WV",
+    "expect": {
+      "kind": "equals",
+      "value": "안녕"
+    }
+  },
+  {
+    "tool": "base64-image",
+    "mode": "encode",
+    "input": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAK4AAACuCAAAAACKZ2kyAAAEtElEQVR4Ae3AA6AkWZbG8f937o3IzKdyS2Oubdu2bdu2bdu2bWmMnpZKr54yMyLu+Xa3anqmhztr1a+a/xUAgOB/BwAg+N8BAAj+dwAAgv8dAIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HACD43wEACP53AACC/x0AgOB/BwAg+N8BAAj+dwAAgv8dAIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HACD43wEACP53AAAqL4B4UZlnE8+fARAvKvNcAIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HAKDyQpkXRjw389zEczMvjHi+AIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HAKDyIhDPzTw3AWAABIB5YcRzMy8EABD87wAABP87AADB/w4AQPC/AwAQ/O8AAFT+k5n/EABA8L8DABD87wAABP87AADB/w4AQPC/AwBQ+Q8lAMyzCQDz7wQABP87AADB/w4AQPC/AwAQ/O8AAAT/OwAAlReB+bcQAOb5M/8qAEDwvwMAEPzvAAAE/zsAAMH/DgBA8L8DAFB5ocS/jgEQAAZAAJhnE/8GAEDwvwMAEPzvAAAE/zsAAMH/DgBA8L8DAFB5Acx/DPNs5t8MAAj+dwAAgv8dAIDgfwcAIPjfAQAI/ncAACovgAAwAOKFMQAGQAAYAAFgnk28MOaFAACC/x0AgOB/BwAg+N8BAAj+dwAAgv8dAIDKC2CezQAIAPP8CQDz3MRzM88mnpsAMM8FAAj+dwAAgv8dAIDgfwcAIPjfAQAI/ncAAGT+ZeKFMc8mns0ACAADIJ7NAIjnZp4vACD43wEACP53AACC/x0AgOB/BwAg+N8BAKi8yMyzCQADIJ7NAAgA8Wzi2czzZ14IACD43wEACP53AACC/x0AgOB/BwAg+N8BAJB5YcRzM88mXhgDIADMswkA8/wJAPNcAIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HAKDyQpkXxjybADD/OgLAPJt5vgCA4H8HACD43wEACP53AACC/x0AgOB/BwBA5vkTLyrzbALAAAgAAyAAzLMJAAMgns08XwBA8L8DABD87wAABP87AADB/w4AQPC/AwBQeaHMCyOeTQAYAAFgns08m3g28SICAIL/HQCA4H8HACD43wEACP53AACC/x0AgMqLQDw388IYAAFgAASAATAAAsA8m3ghAIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HAKDyH0oAmGcTzyaezQAIAANgXggAIPjfAQAI/ncAAIL/HQCA4H8HACD43wEAqPynMQACwACI52YABIB5IQCA4H8HACD43wEACP53AACC/x0AgOB/BwCg8iIw/zIDIJ5NPJt4NgMg/lUAgOB/BwAg+N8BAAj+dwAAgv8dAIDgfwcAoPJCiReVeG4GQACY5888mwAwzxcAEPzvAAAE/zsAAMH/DgBA8L8DABD87wAAyPyvAAAE/zsAAMH/DgBA8L8DABD87wAABP87AADB/w4AQPC/AwAQ/O8AAAT/OwAAwf8OAEDwvwMAEPzvAAAE/zsAAMH/DgBA8L8DABD87wAABP87AADB/w4AQPC/AwAQ/O8AAAT/OwAAwf8OAEDwvwMA8I9DrVtwVmh34wAAAABJRU5ErkJggg==",
+    "expect": {
+      "kind": "equals",
+      "value": "iVBORw0KGgoAAAANSUhEUgAAAK4AAACuCAAAAACKZ2kyAAAEtElEQVR4Ae3AA6AkWZbG8f937o3IzKdyS2Oubdu2bdu2bdu2bWmMnpZKr54yMyLu+Xa3anqmhztr1a+a/xUAgOB/BwAg+N8BAAj+dwAAgv8dAIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HACD43wEACP53AACC/x0AgOB/BwAg+N8BAAj+dwAAgv8dAIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HACD43wEACP53AAAqL4B4UZlnE8+fARAvKvNcAIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HAKDyQpkXRjw389zEczMvjHi+AIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HAKDyIhDPzTw3AWAABIB5YcRzMy8EABD87wAABP87AADB/w4AQPC/AwAQ/O8AAFT+k5n/EABA8L8DABD87wAABP87AADB/w4AQPC/AwBQ+Q8lAMyzCQDz7wQABP87AADB/w4AQPC/AwAQ/O8AAAT/OwAAlReB+bcQAOb5M/8qAEDwvwMAEPzvAAAE/zsAAMH/DgBA8L8DAFB5ocS/jgEQAAZAAJhnE/8GAEDwvwMAEPzvAAAE/zsAAMH/DgBA8L8DAFB5Acx/DPNs5t8MAAj+dwAAgv8dAIDgfwcAIPjfAQAI/ncAACovgAAwAOKFMQAGQAAYAAFgnk28MOaFAACC/x0AgOB/BwAg+N8BAAj+dwAAgv8dAIDKC2CezQAIAPP8CQDz3MRzM88mnpsAMM8FAAj+dwAAgv8dAIDgfwcAIPjfAQAI/ncAAGT+ZeKFMc8mns0ACAADIJ7NAIjnZp4vACD43wEACP53AACC/x0AgOB/BwAg+N8BAKi8yMyzCQADIJ7NAAgA8Wzi2czzZ14IACD43wEACP53AACC/x0AgOB/BwAg+N8BAJB5YcRzM88mXhgDIADMswkA8/wJAPNcAIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HAKDyQpkXxjybADD/OgLAPJt5vgCA4H8HACD43wEACP53AACC/x0AgOB/BwBA5vkTLyrzbALAAAgAAyAAzLMJAAMgns08XwBA8L8DABD87wAABP87AADB/w4AQPC/AwBQeaHMCyOeTQAYAAFgns08m3g28SICAIL/HQCA4H8HACD43wEACP53AACC/x0AgMqLQDw388IYAAFgAASAATAAAsA8m3ghAIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HAKDyH0oAmGcTzyaezQAIAANgXggAIPjfAQAI/ncAAIL/HQCA4H8HACD43wEAqPynMQACwACI52YABIB5IQCA4H8HACD43wEACP53AACC/x0AgOB/BwCg8iIw/zIDIJ5NPJt4NgMg/lUAgOB/BwAg+N8BAAj+dwAAgv8dAIDgfwcAoPJCiReVeG4GQACY5888mwAwzxcAEPzvAAAE/zsAAMH/DgBA8L8DABD87wAAyPyvAAAE/zsAAMH/DgBA8L8DABD87wAABP87AADB/w4AQPC/AwAQ/O8AAAT/OwAAwf8OAEDwvwMAEPzvAAAE/zsAAMH/DgBA8L8DABD87wAABP87AADB/w4AQPC/AwAQ/O8AAAT/OwAAwf8OAEDwvwMA8I9DrVtwVmh34wAAAABJRU5ErkJggg=="
+    }
+  },
+  {
+    "tool": "base64-image",
+    "mode": "decode",
+    "input": "iVBORw0KGgoAAAANSUhEUgAAAK4AAACuCAAAAACKZ2kyAAAEtElEQVR4Ae3AA6AkWZbG8f937o3IzKdyS2Oubdu2bdu2bdu2bWmMnpZKr54yMyLu+Xa3anqmhztr1a+a/xUAgOB/BwAg+N8BAAj+dwAAgv8dAIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HACD43wEACP53AACC/x0AgOB/BwAg+N8BAAj+dwAAgv8dAIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HACD43wEACP53AAAqL4B4UZlnE8+fARAvKvNcAIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HAKDyQpkXRjw389zEczMvjHi+AIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HAKDyIhDPzTw3AWAABIB5YcRzMy8EABD87wAABP87AADB/w4AQPC/AwAQ/O8AAFT+k5n/EABA8L8DABD87wAABP87AADB/w4AQPC/AwBQ+Q8lAMyzCQDz7wQABP87AADB/w4AQPC/AwAQ/O8AAAT/OwAAlReB+bcQAOb5M/8qAEDwvwMAEPzvAAAE/zsAAMH/DgBA8L8DAFB5ocS/jgEQAAZAAJhnE/8GAEDwvwMAEPzvAAAE/zsAAMH/DgBA8L8DAFB5Acx/DPNs5t8MAAj+dwAAgv8dAIDgfwcAIPjfAQAI/ncAACovgAAwAOKFMQAGQAAYAAFgnk28MOaFAACC/x0AgOB/BwAg+N8BAAj+dwAAgv8dAIDKC2CezQAIAPP8CQDz3MRzM88mnpsAMM8FAAj+dwAAgv8dAIDgfwcAIPjfAQAI/ncAAGT+ZeKFMc8mns0ACAADIJ7NAIjnZp4vACD43wEACP53AACC/x0AgOB/BwAg+N8BAKi8yMyzCQADIJ7NAAgA8Wzi2czzZ14IACD43wEACP53AACC/x0AgOB/BwAg+N8BAJB5YcRzM88mXhgDIADMswkA8/wJAPNcAIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HAKDyQpkXxjybADD/OgLAPJt5vgCA4H8HACD43wEACP53AACC/x0AgOB/BwBA5vkTLyrzbALAAAgAAyAAzLMJAAMgns08XwBA8L8DABD87wAABP87AADB/w4AQPC/AwBQeaHMCyOeTQAYAAFgns08m3g28SICAIL/HQCA4H8HACD43wEACP53AACC/x0AgMqLQDw388IYAAFgAASAATAAAsA8m3ghAIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HAKDyH0oAmGcTzyaezQAIAANgXggAIPjfAQAI/ncAAIL/HQCA4H8HACD43wEAqPynMQACwACI52YABIB5IQCA4H8HACD43wEACP53AACC/x0AgOB/BwCg8iIw/zIDIJ5NPJt4NgMg/lUAgOB/BwAg+N8BAAj+dwAAgv8dAIDgfwcAoPJCiReVeG4GQACY5888mwAwzxcAEPzvAAAE/zsAAMH/DgBA8L8DABD87wAAyPyvAAAE/zsAAMH/DgBA8L8DABD87wAABP87AADB/w4AQPC/AwAQ/O8AAAT/OwAAwf8OAEDwvwMAEPzvAAAE/zsAAMH/DgBA8L8DABD87wAABP87AADB/w4AQPC/AwAQ/O8AAAT/OwAAwf8OAEDwvwMA8I9DrVtwVmh34wAAAABJRU5ErkJggg==",
+    "expect": {
+      "kind": "equals",
+      "value": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAK4AAACuCAAAAACKZ2kyAAAEtElEQVR4Ae3AA6AkWZbG8f937o3IzKdyS2Oubdu2bdu2bdu2bWmMnpZKr54yMyLu+Xa3anqmhztr1a+a/xUAgOB/BwAg+N8BAAj+dwAAgv8dAIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HACD43wEACP53AACC/x0AgOB/BwAg+N8BAAj+dwAAgv8dAIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HACD43wEACP53AAAqL4B4UZlnE8+fARAvKvNcAIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HAKDyQpkXRjw389zEczMvjHi+AIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HAKDyIhDPzTw3AWAABIB5YcRzMy8EABD87wAABP87AADB/w4AQPC/AwAQ/O8AAFT+k5n/EABA8L8DABD87wAABP87AADB/w4AQPC/AwBQ+Q8lAMyzCQDz7wQABP87AADB/w4AQPC/AwAQ/O8AAAT/OwAAlReB+bcQAOb5M/8qAEDwvwMAEPzvAAAE/zsAAMH/DgBA8L8DAFB5ocS/jgEQAAZAAJhnE/8GAEDwvwMAEPzvAAAE/zsAAMH/DgBA8L8DAFB5Acx/DPNs5t8MAAj+dwAAgv8dAIDgfwcAIPjfAQAI/ncAACovgAAwAOKFMQAGQAAYAAFgnk28MOaFAACC/x0AgOB/BwAg+N8BAAj+dwAAgv8dAIDKC2CezQAIAPP8CQDz3MRzM88mnpsAMM8FAAj+dwAAgv8dAIDgfwcAIPjfAQAI/ncAAGT+ZeKFMc8mns0ACAADIJ7NAIjnZp4vACD43wEACP53AACC/x0AgOB/BwAg+N8BAKi8yMyzCQADIJ7NAAgA8Wzi2czzZ14IACD43wEACP53AACC/x0AgOB/BwAg+N8BAJB5YcRzM88mXhgDIADMswkA8/wJAPNcAIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HAKDyQpkXxjybADD/OgLAPJt5vgCA4H8HACD43wEACP53AACC/x0AgOB/BwBA5vkTLyrzbALAAAgAAyAAzLMJAAMgns08XwBA8L8DABD87wAABP87AADB/w4AQPC/AwBQeaHMCyOeTQAYAAFgns08m3g28SICAIL/HQCA4H8HACD43wEACP53AACC/x0AgMqLQDw388IYAAFgAASAATAAAsA8m3ghAIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HAKDyH0oAmGcTzyaezQAIAANgXggAIPjfAQAI/ncAAIL/HQCA4H8HACD43wEAqPynMQACwACI52YABIB5IQCA4H8HACD43wEACP53AACC/x0AgOB/BwCg8iIw/zIDIJ5NPJt4NgMg/lUAgOB/BwAg+N8BAAj+dwAAgv8dAIDgfwcAoPJCiReVeG4GQACY5888mwAwzxcAEPzvAAAE/zsAAMH/DgBA8L8DABD87wAAyPyvAAAE/zsAAMH/DgBA8L8DABD87wAABP87AADB/w4AQPC/AwAQ/O8AAAT/OwAAwf8OAEDwvwMAEPzvAAAE/zsAAMH/DgBA8L8DABD87wAABP87AADB/w4AQPC/AwAQ/O8AAAT/OwAAwf8OAEDwvwMA8I9DrVtwVmh34wAAAABJRU5ErkJggg=="
+    }
+  },
+  {
+    "tool": "hex",
+    "mode": "encode",
+    "input": "Hello",
+    "expect": {
+      "kind": "equals",
+      "value": "48656c6c6f"
+    }
+  },
+  {
+    "tool": "hex-ascii",
+    "mode": "decode",
+    "input": "48656c6c6f",
+    "expect": {
+      "kind": "equals",
+      "value": "Hello"
+    }
+  },
+  {
+    "tool": "url-codec",
+    "mode": "encode",
+    "input": "한 +",
+    "expect": {
+      "kind": "equals",
+      "value": "%ED%95%9C%20%2B"
+    }
+  },
+  {
+    "tool": "url-codec",
+    "mode": "decode",
+    "input": "%ED%95%9C%20%2B",
+    "expect": {
+      "kind": "equals",
+      "value": "한 +"
+    }
+  },
+  {
+    "tool": "url-codec",
+    "mode": "decode-form",
+    "input": "a+b",
+    "expect": {
+      "kind": "equals",
+      "value": "a b"
+    }
+  },
+  {
+    "tool": "html-entity",
+    "mode": "encode",
+    "input": "<&",
+    "expect": {
+      "kind": "equals",
+      "value": "&lt;&amp;"
+    }
+  },
+  {
+    "tool": "html-entity",
+    "mode": "decode",
+    "input": "&lt;&amp;",
+    "expect": {
+      "kind": "equals",
+      "value": "<&"
+    }
+  },
+  {
+    "tool": "escape",
+    "mode": "encode",
+    "input": "a\nb",
+    "expect": {
+      "kind": "equals",
+      "value": "a\\nb"
+    }
+  },
+  {
+    "tool": "escape",
+    "mode": "decode",
+    "input": "a\\nb",
+    "expect": {
+      "kind": "equals",
+      "value": "a\nb"
+    }
+  },
+  {
+    "tool": "php-serialize",
+    "mode": "",
+    "input": "\"Hi\"",
+    "expect": {
+      "kind": "equals",
+      "value": "s:2:\"Hi\";"
+    }
+  },
+  {
+    "tool": "php-unserialize",
+    "mode": "",
+    "input": "s:2:\"Hi\";",
+    "expect": {
+      "kind": "equals",
+      "value": "'Hi'"
+    }
+  },
+  {
+    "tool": "url",
+    "mode": "parse",
+    "input": "https://example.com/path?q=a",
+    "expect": {
+      "kind": "contains",
+      "value": "example.com"
+    }
+  },
+  {
+    "tool": "url",
+    "mode": "query",
+    "input": "?q=a&q=b",
+    "expect": {
+      "kind": "json",
+      "value": {
+        "q": [
+          "a",
+          "b"
+        ]
+      }
+    }
+  },
+  {
+    "tool": "jwt",
+    "mode": "inspect",
+    "input": "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjMifQ.",
+    "expect": {
+      "kind": "contains",
+      "value": "\"Unverified\""
+    }
+  },
+  {
+    "tool": "jwt",
+    "mode": "hs256",
+    "input": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ0ZXN0In0.pIihSBjOcf4sip2KL9Z5E0Vcsn7YzNqqggx9XM6RijY",
+    "expect": {
+      "kind": "contains",
+      "value": "\"Verified\""
+    },
+    "secondary": "test-secret"
+  },
+  {
+    "tool": "jwt",
+    "mode": "hs384",
+    "input": "eyJhbGciOiJIUzM4NCIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ0ZXN0In0.j3xzn73KBCdrmhXBLqhImX9N4B0vdvMGkRt1-R0ywUGg93dMjj0ArR8vddltlKTL",
+    "expect": {
+      "kind": "contains",
+      "value": "\"Verified\""
+    },
+    "secondary": "test-secret"
+  },
+  {
+    "tool": "jwt",
+    "mode": "hs512",
+    "input": "eyJhbGciOiJIUzUxMiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ0ZXN0In0.xa11PDi_i_90ZkNPQ9HpZf3QRI692fj5K0ZP6G5BJv3gUkMT034Gdt9XX3_QQ-pw2tmCc_RW6c9LiwEW7bpbwQ",
+    "expect": {
+      "kind": "contains",
+      "value": "\"Verified\""
+    },
+    "secondary": "test-secret"
+  },
+  {
+    "tool": "jwt",
+    "mode": "rs256",
+    "input": "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjMifQ.",
+    "expect": {
+      "kind": "error",
+      "value": "Invalid JWT header"
+    },
+    "secondary": "bad-key"
+  },
+  {
+    "tool": "jwt",
+    "mode": "rs384",
+    "input": "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjMifQ.",
+    "expect": {
+      "kind": "error",
+      "value": "Invalid JWT header"
+    },
+    "secondary": "bad-key"
+  },
+  {
+    "tool": "jwt",
+    "mode": "rs512",
+    "input": "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjMifQ.",
+    "expect": {
+      "kind": "error",
+      "value": "Invalid JWT header"
+    },
+    "secondary": "bad-key"
+  },
+  {
+    "tool": "jwt",
+    "mode": "ps256",
+    "input": "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjMifQ.",
+    "expect": {
+      "kind": "error",
+      "value": "Invalid JWT header"
+    },
+    "secondary": "bad-key"
+  },
+  {
+    "tool": "jwt",
+    "mode": "ps384",
+    "input": "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjMifQ.",
+    "expect": {
+      "kind": "error",
+      "value": "Invalid JWT header"
+    },
+    "secondary": "bad-key"
+  },
+  {
+    "tool": "jwt",
+    "mode": "ps512",
+    "input": "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjMifQ.",
+    "expect": {
+      "kind": "error",
+      "value": "Invalid JWT header"
+    },
+    "secondary": "bad-key"
+  },
+  {
+    "tool": "jwt",
+    "mode": "es256",
+    "input": "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjMifQ.",
+    "expect": {
+      "kind": "error",
+      "value": "Invalid JWT header"
+    },
+    "secondary": "bad-key"
+  },
+  {
+    "tool": "jwt",
+    "mode": "es384",
+    "input": "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjMifQ.",
+    "expect": {
+      "kind": "error",
+      "value": "Invalid JWT header"
+    },
+    "secondary": "bad-key"
+  },
+  {
+    "tool": "jwt",
+    "mode": "eddsa",
+    "input": "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjMifQ.",
+    "expect": {
+      "kind": "error",
+      "value": "Invalid JWT header"
+    },
+    "secondary": "bad-key"
+  },
+  {
+    "tool": "time",
+    "mode": "auto",
+    "input": "0",
+    "expect": {
+      "kind": "contains",
+      "value": "Unix seconds: 0"
+    }
+  },
+  {
+    "tool": "time",
+    "mode": "seconds",
+    "input": "0",
+    "expect": {
+      "kind": "contains",
+      "value": "Unix seconds: 0"
+    }
+  },
+  {
+    "tool": "time",
+    "mode": "milliseconds",
+    "input": "0",
+    "expect": {
+      "kind": "contains",
+      "value": "Unix seconds: 0"
+    }
+  },
+  {
+    "tool": "time",
+    "mode": "microseconds",
+    "input": "0",
+    "expect": {
+      "kind": "contains",
+      "value": "Unix seconds: 0"
+    }
+  },
+  {
+    "tool": "time",
+    "mode": "nanoseconds",
+    "input": "0",
+    "expect": {
+      "kind": "contains",
+      "value": "Unix seconds: 0"
+    }
+  },
+  {
+    "tool": "regex",
+    "mode": "find",
+    "input": "one 123 two",
+    "expect": {
+      "kind": "contains",
+      "value": "123"
+    },
+    "secondary": "\\d+"
+  },
+  {
+    "tool": "regex",
+    "mode": "replace",
+    "input": "one 123 two",
+    "expect": {
+      "kind": "equals",
+      "value": "one X two"
+    },
+    "secondary": "{\"pattern\": \"\\\\d+\", \"replacement\": \"X\"}"
+  },
+  {
+    "tool": "html-preview",
+    "mode": "",
+    "input": "<p>Hello</p>",
+    "expect": {
+      "kind": "contains",
+      "value": "<p>Hello</p>"
+    }
+  },
+  {
+    "tool": "diff",
+    "mode": "compare",
+    "input": "one\ntwo\n",
+    "expect": {
+      "kind": "contains",
+      "value": "+three"
+    },
+    "secondary": "one\nthree\n"
+  },
+  {
+    "tool": "string-inspect",
+    "mode": "",
+    "input": "hello world",
+    "expect": {
+      "kind": "contains",
+      "value": "\"words\": 2"
+    }
+  },
+  {
+    "tool": "markdown-preview",
+    "mode": "",
+    "input": "# Hello",
+    "expect": {
+      "kind": "contains",
+      "value": "<h1>Hello</h1>"
+    }
+  },
+  {
+    "tool": "cron",
+    "mode": "",
+    "input": "0 9 * * 1-5",
+    "expect": {
+      "kind": "contains",
+      "value": "\"timezone\": \"UTC\""
+    }
+  },
+  {
+    "tool": "x509",
+    "mode": "",
+    "input": "-----BEGIN CERTIFICATE-----\nMIIC1DCCAbwCCQDJb7AyKXxx6jANBgkqhkiG9w0BAQsFADAsMRgwFgYDVQQDDA9C\neXRlVW5wYWNrIFRlc3QxEDAOBgNVBAoMB0V4YW1wbGUwHhcNMjYxMjAxMDMxMjEx\nWhcNMjYxMjMxMDMxMjExWjAsMRgwFgYDVQQDDA9CeXRlVW5wYWNrIFRlc3QxEDAO\nBgNVBAoMB0V4YW1wbGUwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQDH\noIZ5+8qNnVbcVaRSllZpDE7iaSkR6KdO7J8A2k0XYmzN2wvotApf4d2nZDe8B7q7\nStPOhM6EhsH3WOTQeVpj+dYZO25n7WxluyIqLbDUB/xgqiXcYwLF+gjqy4FfRpmQ\nODlmFAf/nUUhY+E8U24wnxSETYIcysxfw9CZV5XW/kN772PkWaorZT+XuMAwR7ln\nZNnrhUXPaGUmAhpuh/HOLFEh/kgWIG2oJiAmRZvA/9Vo13JlDgcD0NunBx/deVAB\nMnBV9iNC/fRWjXpoGR70V007Mq/PIgmdC5WaaVV6QGs5zAzN/hdiVQKUSp4LQGeT\nkeOGZc+PPh+nkwsJLi4RAgMBAAEwDQYJKoZIhvcNAQELBQADggEBAGs+juNPhDtN\n3d6hh9RQNDJ3Ab/wFRjFiwKI/Z4rX88bQw/bZLQuYjcuwjazPZax4fMq/WX4S1Kz\nQp1TxmNa5Z2/sYbjqN5RJtCQWCKN46HkTQPa0VD5Hom2A4YFGZCUi27QW32MMGUc\n9ETNhNms0aXjHHctA/1X3a+xtn7Sh9Wq2s62Wgs8SlUTQLW4tDH6uPy8SiYtmExN\ndYdx2iaF9peae0YPDkA9Cfqx66VMgL+oKdLGSC16f5UHQZLVZuLNgEKkMu/B9FDp\n35u1tRhbrsUwjWBSwNUdaxmHRpLL15CRiDi/MzPfmEJmA6p0LsrU5yn3be4kHg6A\nCmpKDoyUBhk=\n-----END CERTIFICATE-----\n",
+    "expect": {
+      "kind": "contains",
+      "value": "\"subject\": \"CN=ByteUnpack Test, O=Example\""
+    }
+  },
+  {
+    "tool": "ids",
+    "mode": "uuid",
+    "input": "",
+    "expect": {
+      "kind": "regex",
+      "value": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    }
+  },
+  {
+    "tool": "ids",
+    "mode": "uuid-v1",
+    "input": "",
+    "expect": {
+      "kind": "regex",
+      "value": "^[0-9a-f]{8}-[0-9a-f]{4}-1[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    }
+  },
+  {
+    "tool": "ids",
+    "mode": "ulid",
+    "input": "",
+    "expect": {
+      "kind": "regex",
+      "value": "^[0-9A-Z]{26}$"
+    }
+  },
+  {
+    "tool": "ids",
+    "mode": "objectid",
+    "input": "",
+    "expect": {
+      "kind": "regex",
+      "value": "^[0-9a-f]{24}$"
+    }
+  },
+  {
+    "tool": "ids",
+    "mode": "nanoid",
+    "input": "",
+    "expect": {
+      "kind": "regex",
+      "value": "^[-_A-Za-z0-9]{21}$"
+    }
+  },
+  {
+    "tool": "ids",
+    "mode": "uuid-v3",
+    "input": "https://example.com",
+    "expect": {
+      "kind": "equals",
+      "value": "68794df6-5e20-385f-ab08-bb73f8a433cb"
+    }
+  },
+  {
+    "tool": "ids",
+    "mode": "uuid-v5",
+    "input": "https://example.com",
+    "expect": {
+      "kind": "equals",
+      "value": "4fd35a71-71ef-5a55-a9d9-aa75c889a6d0"
+    }
+  },
+  {
+    "tool": "ids",
+    "mode": "decode",
+    "input": "00000000-0000-4000-8000-000000000000",
+    "expect": {
+      "kind": "contains",
+      "value": "Version: 4"
+    }
+  },
+  {
+    "tool": "lorem",
+    "mode": "words",
+    "input": "3",
+    "expect": {
+      "kind": "equals",
+      "value": "lorem ipsum dolor"
+    }
+  },
+  {
+    "tool": "lorem",
+    "mode": "sentences",
+    "input": "1",
+    "expect": {
+      "kind": "contains",
+      "value": "Lorem ipsum"
+    }
+  },
+  {
+    "tool": "lorem",
+    "mode": "paragraphs",
+    "input": "1",
+    "expect": {
+      "kind": "contains",
+      "value": "Lorem ipsum"
+    }
+  },
+  {
+    "tool": "qr",
+    "mode": "generate",
+    "input": "Hello",
+    "expect": {
+      "kind": "contains",
+      "value": "data:image/png;base64,"
+    }
+  },
+  {
+    "tool": "qr",
+    "mode": "decode",
+    "input": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAK4AAACuCAAAAACKZ2kyAAAEtElEQVR4Ae3AA6AkWZbG8f937o3IzKdyS2Oubdu2bdu2bdu2bWmMnpZKr54yMyLu+Xa3anqmhztr1a+a/xUAgOB/BwAg+N8BAAj+dwAAgv8dAIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HACD43wEACP53AACC/x0AgOB/BwAg+N8BAAj+dwAAgv8dAIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HACD43wEACP53AAAqL4B4UZlnE8+fARAvKvNcAIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HAKDyQpkXRjw389zEczMvjHi+AIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HAKDyIhDPzTw3AWAABIB5YcRzMy8EABD87wAABP87AADB/w4AQPC/AwAQ/O8AAFT+k5n/EABA8L8DABD87wAABP87AADB/w4AQPC/AwBQ+Q8lAMyzCQDz7wQABP87AADB/w4AQPC/AwAQ/O8AAAT/OwAAlReB+bcQAOb5M/8qAEDwvwMAEPzvAAAE/zsAAMH/DgBA8L8DAFB5ocS/jgEQAAZAAJhnE/8GAEDwvwMAEPzvAAAE/zsAAMH/DgBA8L8DAFB5Acx/DPNs5t8MAAj+dwAAgv8dAIDgfwcAIPjfAQAI/ncAACovgAAwAOKFMQAGQAAYAAFgnk28MOaFAACC/x0AgOB/BwAg+N8BAAj+dwAAgv8dAIDKC2CezQAIAPP8CQDz3MRzM88mnpsAMM8FAAj+dwAAgv8dAIDgfwcAIPjfAQAI/ncAAGT+ZeKFMc8mns0ACAADIJ7NAIjnZp4vACD43wEACP53AACC/x0AgOB/BwAg+N8BAKi8yMyzCQADIJ7NAAgA8Wzi2czzZ14IACD43wEACP53AACC/x0AgOB/BwAg+N8BAJB5YcRzM88mXhgDIADMswkA8/wJAPNcAIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HAKDyQpkXxjybADD/OgLAPJt5vgCA4H8HACD43wEACP53AACC/x0AgOB/BwBA5vkTLyrzbALAAAgAAyAAzLMJAAMgns08XwBA8L8DABD87wAABP87AADB/w4AQPC/AwBQeaHMCyOeTQAYAAFgns08m3g28SICAIL/HQCA4H8HACD43wEACP53AACC/x0AgMqLQDw388IYAAFgAASAATAAAsA8m3ghAIDgfwcAIPjfAQAI/ncAAIL/HQCA4H8HAKDyH0oAmGcTzyaezQAIAANgXggAIPjfAQAI/ncAAIL/HQCA4H8HACD43wEAqPynMQACwACI52YABIB5IQCA4H8HACD43wEACP53AACC/x0AgOB/BwCg8iIw/zIDIJ5NPJt4NgMg/lUAgOB/BwAg+N8BAAj+dwAAgv8dAIDgfwcAoPJCiReVeG4GQACY5888mwAwzxcAEPzvAAAE/zsAAMH/DgBA8L8DABD87wAAyPyvAAAE/zsAAMH/DgBA8L8DABD87wAABP87AADB/w4AQPC/AwAQ/O8AAAT/OwAAwf8OAEDwvwMAEPzvAAAE/zsAAMH/DgBA8L8DABD87wAABP87AADB/w4AQPC/AwAQ/O8AAAT/OwAAwf8OAEDwvwMA8I9DrVtwVmh34wAAAABJRU5ErkJggg==",
+    "expect": {
+      "kind": "equals",
+      "value": "Hello"
+    }
+  },
+  {
+    "tool": "hash",
+    "mode": "sha256",
+    "input": "abc",
+    "expect": {
+      "kind": "equals",
+      "value": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    }
+  },
+  {
+    "tool": "hash",
+    "mode": "sha224",
+    "input": "abc",
+    "expect": {
+      "kind": "equals",
+      "value": "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7"
+    }
+  },
+  {
+    "tool": "hash",
+    "mode": "sha384",
+    "input": "abc",
+    "expect": {
+      "kind": "equals",
+      "value": "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7"
+    }
+  },
+  {
+    "tool": "hash",
+    "mode": "sha512",
+    "input": "abc",
+    "expect": {
+      "kind": "equals",
+      "value": "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f"
+    }
+  },
+  {
+    "tool": "hash",
+    "mode": "sha1",
+    "input": "abc",
+    "expect": {
+      "kind": "equals",
+      "value": "a9993e364706816aba3e25717850c26c9cd0d89d"
+    }
+  },
+  {
+    "tool": "hash",
+    "mode": "md5",
+    "input": "abc",
+    "expect": {
+      "kind": "equals",
+      "value": "900150983cd24fb0d6963f7d28e17f72"
+    }
+  },
+  {
+    "tool": "hash",
+    "mode": "sha3-224",
+    "input": "abc",
+    "expect": {
+      "kind": "equals",
+      "value": "e642824c3f8cf24ad09234ee7d3c766fc9a3a5168d0c94ad73b46fdf"
+    }
+  },
+  {
+    "tool": "hash",
+    "mode": "sha3-256",
+    "input": "abc",
+    "expect": {
+      "kind": "equals",
+      "value": "3a985da74fe225b2045c172d6bd390bd855f086e3e9d525b46bfe24511431532"
+    }
+  },
+  {
+    "tool": "hash",
+    "mode": "sha3-384",
+    "input": "abc",
+    "expect": {
+      "kind": "equals",
+      "value": "ec01498288516fc926459f58e2c6ad8df9b473cb0fc08c2596da7cf0e49be4b298d88cea927ac7f539f1edf228376d25"
+    }
+  },
+  {
+    "tool": "hash",
+    "mode": "sha3-512",
+    "input": "abc",
+    "expect": {
+      "kind": "equals",
+      "value": "b751850b1a57168a5693cd924b6b096e08f621827444f70d884f5d0240d2712e10e116e9192af3c91a7ec57647e3934057340b4cf408d5a56592f8274eec53f0"
+    }
+  },
+  {
+    "tool": "hash",
+    "mode": "keccak256",
+    "input": "",
+    "expect": {
+      "kind": "equals",
+      "value": "c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470"
+    }
+  },
+  {
+    "tool": "random",
+    "mode": "alphanumeric",
+    "input": "10",
+    "expect": {
+      "kind": "regex",
+      "value": "^[A-Za-z0-9]{10}$"
+    }
+  },
+  {
+    "tool": "random",
+    "mode": "hex",
+    "input": "10",
+    "expect": {
+      "kind": "regex",
+      "value": "^[0-9a-f]{10}$"
+    }
+  },
+  {
+    "tool": "random",
+    "mode": "numeric",
+    "input": "10",
+    "expect": {
+      "kind": "regex",
+      "value": "^[0-9]{10}$"
+    }
+  },
+  {
+    "tool": "random",
+    "mode": "password",
+    "input": "10",
+    "expect": {
+      "kind": "regex",
+      "value": "^[A-Za-z0-9!@#$%^&*_=+\\-]{10}$"
+    }
+  },
+  {
+    "tool": "random",
+    "mode": "license",
+    "input": "10",
+    "expect": {
+      "kind": "regex",
+      "value": "^[A-HJ-NP-Z2-9]{5}-[A-HJ-NP-Z2-9]{5}$"
+    }
+  },
+  {
+    "tool": "html-jsx",
+    "mode": "",
+    "input": "<div class=\"page\">Hello</div>",
+    "expect": {
+      "kind": "contains",
+      "value": "className=\"page\""
+    }
+  },
+  {
+    "tool": "svg-css",
+    "mode": "url",
+    "input": "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>",
+    "expect": {
+      "kind": "contains",
+      "value": "data:image/svg+xml,"
+    }
+  },
+  {
+    "tool": "svg-css",
+    "mode": "base64",
+    "input": "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>",
+    "expect": {
+      "kind": "contains",
+      "value": "data:image/svg+xml;base64,"
+    }
+  },
+  {
+    "tool": "curl-code",
+    "mode": "fetch",
+    "input": "curl https://example.com",
+    "expect": {
+      "kind": "contains",
+      "value": "fetch("
+    }
+  },
+  {
+    "tool": "curl-code",
+    "mode": "node",
+    "input": "curl https://example.com",
+    "expect": {
+      "kind": "contains",
+      "value": "fetch("
+    }
+  },
+  {
+    "tool": "curl-code",
+    "mode": "python",
+    "input": "curl https://example.com",
+    "expect": {
+      "kind": "contains",
+      "value": "requests."
+    }
+  },
+  {
+    "tool": "curl-code",
+    "mode": "rust",
+    "input": "curl https://example.com",
+    "expect": {
+      "kind": "contains",
+      "value": "reqwest"
+    }
+  },
+  {
+    "tool": "curl-code",
+    "mode": "go",
+    "input": "curl https://example.com",
+    "expect": {
+      "kind": "contains",
+      "value": "http."
+    }
+  },
+  {
+    "tool": "curl-code",
+    "mode": "java",
+    "input": "curl https://example.com",
+    "expect": {
+      "kind": "contains",
+      "value": "HttpClient"
+    }
+  },
+  {
+    "tool": "json-code",
+    "mode": "typescript",
+    "input": "{\"name\":\"Ada\"}",
+    "expect": {
+      "kind": "contains",
+      "value": "\"name\": string"
+    }
+  },
+  {
+    "tool": "json-code",
+    "mode": "python",
+    "input": "{\"name\":\"Ada\"}",
+    "expect": {
+      "kind": "contains",
+      "value": "name"
+    }
+  },
+  {
+    "tool": "json-code",
+    "mode": "rust",
+    "input": "{\"name\":\"Ada\"}",
+    "expect": {
+      "kind": "contains",
+      "value": "name"
+    }
+  },
+  {
+    "tool": "jwt",
+    "mode": "rs256",
+    "input": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJjYXRhbG9nLXRlc3QifQ.MI9SM5GJuHfduome_V4K8jHsoPQ_VnqI_pn_pXVviywiktykNzsCpDlUGsGhwtNN1LMuDlKY7Sccu_dPu-c3-UdL2cc7IlvvUBA2Ba6zRSpkGyiL4qpSdV4X3RMYELqYdi54LIpc4XS9pUxUN4-aABybXiFHPrJOgGM4W9EUgTvsIm7OO6hT1_fGFBk4NSLSQIfB2w88g5dY7hYkIQ2rZX-9bZ5eRfA4SUrHDWTKMVLGBOMXR5f_Gk-GXxYP3m1KKoskiB0RJKs3RmlG0iP3iagRPph0QaP2CnqgiejmIGg5ZLYc9vmjdAHK-OtFuccge2f8Dol7gDMwwhEu_aF-Qw",
+    "secondary": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnPtWvj581vl/nlOsbqdb\n8Q3I7MpsYagJ1dAhuOLv8MCg3Jxpu17hdMfoCXdA5a8K0nFczcTg2FKqE9I9DftN\nfn5BGDS5gZIMWToU9M6OeLY0c7lc+vuG4oPXSr8KAZbkxloIR4P06BvtX/xcmClG\nRF9D7BYLKUPuZJ/MvhUfiplkt5/0cNT8Av2DMivUV5p0QqI9sGdcA5s1guKb9GlF\ncqPBpgMceiZjjmOWbbPDPFAxgkHNaqkzWCpTMsgS4ECBjuZh5Z3sc2scaJQ7kY82\n/jRGmxOVRJqtI/dPq6lverKkkeLx3hQmHKRFbY9JQwR2P9wB4GtOusmpLmMlPvvs\nlQIDAQAB\n-----END PUBLIC KEY-----\n",
+    "expect": {
+      "kind": "contains",
+      "value": "\"Verified\""
+    }
+  },
+  {
+    "tool": "jwt",
+    "mode": "rs384",
+    "input": "eyJhbGciOiJSUzM4NCIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJjYXRhbG9nLXRlc3QifQ.ishkCanVTSaH_zpqT5ZB4dMELebhQ9aQt-kOz3Z8E_Z4dJc_EBf9nWc8D4cyoufUNMRajrDwyZ7XRVVNEssnyXibVaOQR9EP19tEe-ySVy5fE8mdxz6PXk2Pn1_ld_98K9A4j5yeQA1_1iNyX2li9MI9ev15HifOKewHJ05IaW1vl0qNY_U7aCAD_uUwu3Pt_ckCpr0YYKG89f9rc-G3Ur0dEtcPPwCMRy7lMsqH1D4p4mgRLeSa3Rn18pV7U-dNluMCmExVGQNheK6nBtvhtT2F50LbCjgsoCTBLVdZvft_LD6TYpGIHo1p-QDI5U7nZuuDgOOoT79hi-zBzWNphA",
+    "secondary": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnPtWvj581vl/nlOsbqdb\n8Q3I7MpsYagJ1dAhuOLv8MCg3Jxpu17hdMfoCXdA5a8K0nFczcTg2FKqE9I9DftN\nfn5BGDS5gZIMWToU9M6OeLY0c7lc+vuG4oPXSr8KAZbkxloIR4P06BvtX/xcmClG\nRF9D7BYLKUPuZJ/MvhUfiplkt5/0cNT8Av2DMivUV5p0QqI9sGdcA5s1guKb9GlF\ncqPBpgMceiZjjmOWbbPDPFAxgkHNaqkzWCpTMsgS4ECBjuZh5Z3sc2scaJQ7kY82\n/jRGmxOVRJqtI/dPq6lverKkkeLx3hQmHKRFbY9JQwR2P9wB4GtOusmpLmMlPvvs\nlQIDAQAB\n-----END PUBLIC KEY-----\n",
+    "expect": {
+      "kind": "contains",
+      "value": "\"Verified\""
+    }
+  },
+  {
+    "tool": "jwt",
+    "mode": "rs512",
+    "input": "eyJhbGciOiJSUzUxMiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJjYXRhbG9nLXRlc3QifQ.HlGshSORk1lD7vb9CxK_jt6Le-obv3b5NyjFCbX5aOnUk99VlhDRQORs2qGwQQ2mx5TIfwToaiY5bQ6W6ai3bylp6HrqpCMocVbbEuOjZpo7tIAy1HzKXxsels6LonUj4TsDPHv6BYmrPTHe17KQLW63B4Y5cVY_39J0NWx29Nj9UKunNdq3yEgtVy2QkfbnZQ9HTNCP59Fi_kaoxa06FT0ShnmP9bvmgVwQmstOORcERCWN0D29V6afiNqNEgdu_z_qUzu6yZ4WMe1FGS4REWrdkNRJc7tMFkHZSpzAt3pt-zLrbZwE8UEc9lpRBOYLlJnVsZS_T4Od3q5p9zHIGg",
+    "secondary": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnPtWvj581vl/nlOsbqdb\n8Q3I7MpsYagJ1dAhuOLv8MCg3Jxpu17hdMfoCXdA5a8K0nFczcTg2FKqE9I9DftN\nfn5BGDS5gZIMWToU9M6OeLY0c7lc+vuG4oPXSr8KAZbkxloIR4P06BvtX/xcmClG\nRF9D7BYLKUPuZJ/MvhUfiplkt5/0cNT8Av2DMivUV5p0QqI9sGdcA5s1guKb9GlF\ncqPBpgMceiZjjmOWbbPDPFAxgkHNaqkzWCpTMsgS4ECBjuZh5Z3sc2scaJQ7kY82\n/jRGmxOVRJqtI/dPq6lverKkkeLx3hQmHKRFbY9JQwR2P9wB4GtOusmpLmMlPvvs\nlQIDAQAB\n-----END PUBLIC KEY-----\n",
+    "expect": {
+      "kind": "contains",
+      "value": "\"Verified\""
+    }
+  },
+  {
+    "tool": "jwt",
+    "mode": "ps256",
+    "input": "eyJhbGciOiJQUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJjYXRhbG9nLXRlc3QifQ.QxTirfSfeXvHmUKa-s0S2-YN8W3iWR3LXaB816W4SzZqwKWTgHoVkPQlzV9-j0Y08QLzZlnMUtadPjRretI8hw5s5FKiP7jUB5EzmFB5AZiaOVWnBNYt7lZ17JOh8LZrNZxcwt_6MD-Ie078hEnV5XB8UfPjrtFPq9mXZebC2eGRsdXIdPG9XazCiYfAK_PmTAq6tXhUnmEQ5SkZJ8_5JTBpV-OR5T9U9FPyFmm-khpKnQ_DvynrPBRdVesX6ssYYoGu06FdfhnQMp8fhyjZoxn6nFaGeHdZcM78e-ux03n9MDxqltwOuNbArRvoZRHthBNBhgxpn3KZUTQVD73xcg",
+    "secondary": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnPtWvj581vl/nlOsbqdb\n8Q3I7MpsYagJ1dAhuOLv8MCg3Jxpu17hdMfoCXdA5a8K0nFczcTg2FKqE9I9DftN\nfn5BGDS5gZIMWToU9M6OeLY0c7lc+vuG4oPXSr8KAZbkxloIR4P06BvtX/xcmClG\nRF9D7BYLKUPuZJ/MvhUfiplkt5/0cNT8Av2DMivUV5p0QqI9sGdcA5s1guKb9GlF\ncqPBpgMceiZjjmOWbbPDPFAxgkHNaqkzWCpTMsgS4ECBjuZh5Z3sc2scaJQ7kY82\n/jRGmxOVRJqtI/dPq6lverKkkeLx3hQmHKRFbY9JQwR2P9wB4GtOusmpLmMlPvvs\nlQIDAQAB\n-----END PUBLIC KEY-----\n",
+    "expect": {
+      "kind": "contains",
+      "value": "\"Verified\""
+    }
+  },
+  {
+    "tool": "jwt",
+    "mode": "ps384",
+    "input": "eyJhbGciOiJQUzM4NCIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJjYXRhbG9nLXRlc3QifQ.V0GUUMM-haRkk_3OgQBlR96-Ihx9Dj5GkSMT-rcW7JltO7u-2Vqt-7RD86ZenbIp51mcIZmWXyjBP9oADBKVCHe9T4-SV7AdpEp-kV3qFrFmggSxT-jCWMesugVA6yAeVmSAnzFSKg6X_fY65KcfKcP-7caHgh7V_OaLGpG5N4IU8W770Zmm55yiFFR3fzngfRZBTFteyIu08mM6AqXsk2ylXKaOPdowuURasCj9SF_y4Ji1JggMD0gtTn_GdYVt37i7oMEBUN0FO7J6KtMAgm3sWTbM4pmF5nt3lPPgBzICK_nJI0cK-hp6Tdc0Viorun1fldQcyl83kZIxXCkAbA",
+    "secondary": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnPtWvj581vl/nlOsbqdb\n8Q3I7MpsYagJ1dAhuOLv8MCg3Jxpu17hdMfoCXdA5a8K0nFczcTg2FKqE9I9DftN\nfn5BGDS5gZIMWToU9M6OeLY0c7lc+vuG4oPXSr8KAZbkxloIR4P06BvtX/xcmClG\nRF9D7BYLKUPuZJ/MvhUfiplkt5/0cNT8Av2DMivUV5p0QqI9sGdcA5s1guKb9GlF\ncqPBpgMceiZjjmOWbbPDPFAxgkHNaqkzWCpTMsgS4ECBjuZh5Z3sc2scaJQ7kY82\n/jRGmxOVRJqtI/dPq6lverKkkeLx3hQmHKRFbY9JQwR2P9wB4GtOusmpLmMlPvvs\nlQIDAQAB\n-----END PUBLIC KEY-----\n",
+    "expect": {
+      "kind": "contains",
+      "value": "\"Verified\""
+    }
+  },
+  {
+    "tool": "jwt",
+    "mode": "ps512",
+    "input": "eyJhbGciOiJQUzUxMiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJjYXRhbG9nLXRlc3QifQ.kt6HTUUqbsVhyysor664EAMPvuU0B_b7bRdlbkhreRGXPv5KsbKPnYyj1VG8CI2nKQxLmN8scBH1_-AcNVORbcA7aKgWka8xNJ3xfoMvr6gdmGYK-ThRua6VprUhaIKDo6rcw1i3XheqBQj1I0_K-SqGXPT3cvOqphhK6U68S2ow0jWYhYDNUVLOO3t3WmsU9QNuYz-oxICKkZ_bkTfzB0_Zci_T86j0H3cCILsoqiVn8f-2wsoc0fNgmqar-b9jjKNl5Sw2dmQ1oiOK8xf7P3nC-_tHfM39SEdPGCJHmDliSW7hAaGUFfFeNTaKmRN1uEpLG_g95jhLDxCVkyzMvw",
+    "secondary": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnPtWvj581vl/nlOsbqdb\n8Q3I7MpsYagJ1dAhuOLv8MCg3Jxpu17hdMfoCXdA5a8K0nFczcTg2FKqE9I9DftN\nfn5BGDS5gZIMWToU9M6OeLY0c7lc+vuG4oPXSr8KAZbkxloIR4P06BvtX/xcmClG\nRF9D7BYLKUPuZJ/MvhUfiplkt5/0cNT8Av2DMivUV5p0QqI9sGdcA5s1guKb9GlF\ncqPBpgMceiZjjmOWbbPDPFAxgkHNaqkzWCpTMsgS4ECBjuZh5Z3sc2scaJQ7kY82\n/jRGmxOVRJqtI/dPq6lverKkkeLx3hQmHKRFbY9JQwR2P9wB4GtOusmpLmMlPvvs\nlQIDAQAB\n-----END PUBLIC KEY-----\n",
+    "expect": {
+      "kind": "contains",
+      "value": "\"Verified\""
+    }
+  },
+  {
+    "tool": "jwt",
+    "mode": "es256",
+    "input": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJjYXRhbG9nLXRlc3QifQ.w7GlQ8r61FVvRT09krrIHDS3Bs6ohzzhcT26xxWIGschkGCKKpLYbmI0fR3C357xbQ6pxc5Rh3ZvTZGalccPIQ",
+    "secondary": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEVuSrrkQBsmLEvPxyb5gPhxEpv8NH\nSfby5CdoIcjlphllAYfrPkdlzqB+LNDWg4gjD+IoZfN04hueNOX1FWYEHw==\n-----END PUBLIC KEY-----\n",
+    "expect": {
+      "kind": "contains",
+      "value": "\"Verified\""
+    }
+  },
+  {
+    "tool": "jwt",
+    "mode": "es384",
+    "input": "eyJhbGciOiJFUzM4NCIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJjYXRhbG9nLXRlc3QifQ.M7h5v26WsE70YH89R-gqKQPjGFAafowHOzkY44ao_VzqOeEkTngVwTM9_mVaBS9UCvW5IR4zxKW8BT6mqMgEE1uaAUVL_nqg4WpWE04S0ftecqosMan8pcItUqUpAFRw",
+    "secondary": "-----BEGIN PUBLIC KEY-----\nMHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEQQrV1/dFma7j8MaE2KYN7xPa3j+k2DHi\nRAvTxL6t8WDjv9dxYjasSlxhYwbwCx1WkNqNYHZgtMBofVNjp0b5y30kZBPphuNW\nVYdKDmGkmuvYC1p+wn103IJD8coK/B+2\n-----END PUBLIC KEY-----\n",
+    "expect": {
+      "kind": "contains",
+      "value": "\"Verified\""
+    }
+  },
+  {
+    "tool": "jwt",
+    "mode": "eddsa",
+    "input": "eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJjYXRhbG9nLXRlc3QifQ.E61gzhwUh1BM6n7Ov0KPZxUkzrYMNh9spmUKE7tgzkStuDZRF_scQbTNfT2l9MjqL4quna-dlkNT2HayENHkBA",
+    "secondary": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAoie7X2Bvu9nYCrWXEiSlk84Dm60D6h2WWxGuFmBohlg=\n-----END PUBLIC KEY-----\n",
+    "expect": {
+      "kind": "contains",
+      "value": "\"Verified\""
+    }
+  },
+  {
+    "tool": "jwt",
+    "mode": "rs256",
+    "input": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJjYXRhbG9nLXRlc3QifQ.AI9SM5GJuHfduome_V4K8jHsoPQ_VnqI_pn_pXVviywiktykNzsCpDlUGsGhwtNN1LMuDlKY7Sccu_dPu-c3-UdL2cc7IlvvUBA2Ba6zRSpkGyiL4qpSdV4X3RMYELqYdi54LIpc4XS9pUxUN4-aABybXiFHPrJOgGM4W9EUgTvsIm7OO6hT1_fGFBk4NSLSQIfB2w88g5dY7hYkIQ2rZX-9bZ5eRfA4SUrHDWTKMVLGBOMXR5f_Gk-GXxYP3m1KKoskiB0RJKs3RmlG0iP3iagRPph0QaP2CnqgiejmIGg5ZLYc9vmjdAHK-OtFuccge2f8Dol7gDMwwhEu_aF-Qw",
+    "secondary": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnPtWvj581vl/nlOsbqdb\n8Q3I7MpsYagJ1dAhuOLv8MCg3Jxpu17hdMfoCXdA5a8K0nFczcTg2FKqE9I9DftN\nfn5BGDS5gZIMWToU9M6OeLY0c7lc+vuG4oPXSr8KAZbkxloIR4P06BvtX/xcmClG\nRF9D7BYLKUPuZJ/MvhUfiplkt5/0cNT8Av2DMivUV5p0QqI9sGdcA5s1guKb9GlF\ncqPBpgMceiZjjmOWbbPDPFAxgkHNaqkzWCpTMsgS4ECBjuZh5Z3sc2scaJQ7kY82\n/jRGmxOVRJqtI/dPq6lverKkkeLx3hQmHKRFbY9JQwR2P9wB4GtOusmpLmMlPvvs\nlQIDAQAB\n-----END PUBLIC KEY-----\n",
+    "expect": {
+      "kind": "contains",
+      "value": "\"Invalid\""
+    }
+  },
+  {
+    "tool": "jwt",
+    "mode": "rs384",
+    "input": "eyJhbGciOiJSUzM4NCIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJjYXRhbG9nLXRlc3QifQ.AshkCanVTSaH_zpqT5ZB4dMELebhQ9aQt-kOz3Z8E_Z4dJc_EBf9nWc8D4cyoufUNMRajrDwyZ7XRVVNEssnyXibVaOQR9EP19tEe-ySVy5fE8mdxz6PXk2Pn1_ld_98K9A4j5yeQA1_1iNyX2li9MI9ev15HifOKewHJ05IaW1vl0qNY_U7aCAD_uUwu3Pt_ckCpr0YYKG89f9rc-G3Ur0dEtcPPwCMRy7lMsqH1D4p4mgRLeSa3Rn18pV7U-dNluMCmExVGQNheK6nBtvhtT2F50LbCjgsoCTBLVdZvft_LD6TYpGIHo1p-QDI5U7nZuuDgOOoT79hi-zBzWNphA",
+    "secondary": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnPtWvj581vl/nlOsbqdb\n8Q3I7MpsYagJ1dAhuOLv8MCg3Jxpu17hdMfoCXdA5a8K0nFczcTg2FKqE9I9DftN\nfn5BGDS5gZIMWToU9M6OeLY0c7lc+vuG4oPXSr8KAZbkxloIR4P06BvtX/xcmClG\nRF9D7BYLKUPuZJ/MvhUfiplkt5/0cNT8Av2DMivUV5p0QqI9sGdcA5s1guKb9GlF\ncqPBpgMceiZjjmOWbbPDPFAxgkHNaqkzWCpTMsgS4ECBjuZh5Z3sc2scaJQ7kY82\n/jRGmxOVRJqtI/dPq6lverKkkeLx3hQmHKRFbY9JQwR2P9wB4GtOusmpLmMlPvvs\nlQIDAQAB\n-----END PUBLIC KEY-----\n",
+    "expect": {
+      "kind": "contains",
+      "value": "\"Invalid\""
+    }
+  },
+  {
+    "tool": "jwt",
+    "mode": "rs512",
+    "input": "eyJhbGciOiJSUzUxMiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJjYXRhbG9nLXRlc3QifQ.AlGshSORk1lD7vb9CxK_jt6Le-obv3b5NyjFCbX5aOnUk99VlhDRQORs2qGwQQ2mx5TIfwToaiY5bQ6W6ai3bylp6HrqpCMocVbbEuOjZpo7tIAy1HzKXxsels6LonUj4TsDPHv6BYmrPTHe17KQLW63B4Y5cVY_39J0NWx29Nj9UKunNdq3yEgtVy2QkfbnZQ9HTNCP59Fi_kaoxa06FT0ShnmP9bvmgVwQmstOORcERCWN0D29V6afiNqNEgdu_z_qUzu6yZ4WMe1FGS4REWrdkNRJc7tMFkHZSpzAt3pt-zLrbZwE8UEc9lpRBOYLlJnVsZS_T4Od3q5p9zHIGg",
+    "secondary": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnPtWvj581vl/nlOsbqdb\n8Q3I7MpsYagJ1dAhuOLv8MCg3Jxpu17hdMfoCXdA5a8K0nFczcTg2FKqE9I9DftN\nfn5BGDS5gZIMWToU9M6OeLY0c7lc+vuG4oPXSr8KAZbkxloIR4P06BvtX/xcmClG\nRF9D7BYLKUPuZJ/MvhUfiplkt5/0cNT8Av2DMivUV5p0QqI9sGdcA5s1guKb9GlF\ncqPBpgMceiZjjmOWbbPDPFAxgkHNaqkzWCpTMsgS4ECBjuZh5Z3sc2scaJQ7kY82\n/jRGmxOVRJqtI/dPq6lverKkkeLx3hQmHKRFbY9JQwR2P9wB4GtOusmpLmMlPvvs\nlQIDAQAB\n-----END PUBLIC KEY-----\n",
+    "expect": {
+      "kind": "contains",
+      "value": "\"Invalid\""
+    }
+  },
+  {
+    "tool": "jwt",
+    "mode": "ps256",
+    "input": "eyJhbGciOiJQUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJjYXRhbG9nLXRlc3QifQ.AxTirfSfeXvHmUKa-s0S2-YN8W3iWR3LXaB816W4SzZqwKWTgHoVkPQlzV9-j0Y08QLzZlnMUtadPjRretI8hw5s5FKiP7jUB5EzmFB5AZiaOVWnBNYt7lZ17JOh8LZrNZxcwt_6MD-Ie078hEnV5XB8UfPjrtFPq9mXZebC2eGRsdXIdPG9XazCiYfAK_PmTAq6tXhUnmEQ5SkZJ8_5JTBpV-OR5T9U9FPyFmm-khpKnQ_DvynrPBRdVesX6ssYYoGu06FdfhnQMp8fhyjZoxn6nFaGeHdZcM78e-ux03n9MDxqltwOuNbArRvoZRHthBNBhgxpn3KZUTQVD73xcg",
+    "secondary": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnPtWvj581vl/nlOsbqdb\n8Q3I7MpsYagJ1dAhuOLv8MCg3Jxpu17hdMfoCXdA5a8K0nFczcTg2FKqE9I9DftN\nfn5BGDS5gZIMWToU9M6OeLY0c7lc+vuG4oPXSr8KAZbkxloIR4P06BvtX/xcmClG\nRF9D7BYLKUPuZJ/MvhUfiplkt5/0cNT8Av2DMivUV5p0QqI9sGdcA5s1guKb9GlF\ncqPBpgMceiZjjmOWbbPDPFAxgkHNaqkzWCpTMsgS4ECBjuZh5Z3sc2scaJQ7kY82\n/jRGmxOVRJqtI/dPq6lverKkkeLx3hQmHKRFbY9JQwR2P9wB4GtOusmpLmMlPvvs\nlQIDAQAB\n-----END PUBLIC KEY-----\n",
+    "expect": {
+      "kind": "contains",
+      "value": "\"Invalid\""
+    }
+  },
+  {
+    "tool": "jwt",
+    "mode": "ps384",
+    "input": "eyJhbGciOiJQUzM4NCIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJjYXRhbG9nLXRlc3QifQ.A0GUUMM-haRkk_3OgQBlR96-Ihx9Dj5GkSMT-rcW7JltO7u-2Vqt-7RD86ZenbIp51mcIZmWXyjBP9oADBKVCHe9T4-SV7AdpEp-kV3qFrFmggSxT-jCWMesugVA6yAeVmSAnzFSKg6X_fY65KcfKcP-7caHgh7V_OaLGpG5N4IU8W770Zmm55yiFFR3fzngfRZBTFteyIu08mM6AqXsk2ylXKaOPdowuURasCj9SF_y4Ji1JggMD0gtTn_GdYVt37i7oMEBUN0FO7J6KtMAgm3sWTbM4pmF5nt3lPPgBzICK_nJI0cK-hp6Tdc0Viorun1fldQcyl83kZIxXCkAbA",
+    "secondary": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnPtWvj581vl/nlOsbqdb\n8Q3I7MpsYagJ1dAhuOLv8MCg3Jxpu17hdMfoCXdA5a8K0nFczcTg2FKqE9I9DftN\nfn5BGDS5gZIMWToU9M6OeLY0c7lc+vuG4oPXSr8KAZbkxloIR4P06BvtX/xcmClG\nRF9D7BYLKUPuZJ/MvhUfiplkt5/0cNT8Av2DMivUV5p0QqI9sGdcA5s1guKb9GlF\ncqPBpgMceiZjjmOWbbPDPFAxgkHNaqkzWCpTMsgS4ECBjuZh5Z3sc2scaJQ7kY82\n/jRGmxOVRJqtI/dPq6lverKkkeLx3hQmHKRFbY9JQwR2P9wB4GtOusmpLmMlPvvs\nlQIDAQAB\n-----END PUBLIC KEY-----\n",
+    "expect": {
+      "kind": "contains",
+      "value": "\"Invalid\""
+    }
+  },
+  {
+    "tool": "jwt",
+    "mode": "ps512",
+    "input": "eyJhbGciOiJQUzUxMiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJjYXRhbG9nLXRlc3QifQ.At6HTUUqbsVhyysor664EAMPvuU0B_b7bRdlbkhreRGXPv5KsbKPnYyj1VG8CI2nKQxLmN8scBH1_-AcNVORbcA7aKgWka8xNJ3xfoMvr6gdmGYK-ThRua6VprUhaIKDo6rcw1i3XheqBQj1I0_K-SqGXPT3cvOqphhK6U68S2ow0jWYhYDNUVLOO3t3WmsU9QNuYz-oxICKkZ_bkTfzB0_Zci_T86j0H3cCILsoqiVn8f-2wsoc0fNgmqar-b9jjKNl5Sw2dmQ1oiOK8xf7P3nC-_tHfM39SEdPGCJHmDliSW7hAaGUFfFeNTaKmRN1uEpLG_g95jhLDxCVkyzMvw",
+    "secondary": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnPtWvj581vl/nlOsbqdb\n8Q3I7MpsYagJ1dAhuOLv8MCg3Jxpu17hdMfoCXdA5a8K0nFczcTg2FKqE9I9DftN\nfn5BGDS5gZIMWToU9M6OeLY0c7lc+vuG4oPXSr8KAZbkxloIR4P06BvtX/xcmClG\nRF9D7BYLKUPuZJ/MvhUfiplkt5/0cNT8Av2DMivUV5p0QqI9sGdcA5s1guKb9GlF\ncqPBpgMceiZjjmOWbbPDPFAxgkHNaqkzWCpTMsgS4ECBjuZh5Z3sc2scaJQ7kY82\n/jRGmxOVRJqtI/dPq6lverKkkeLx3hQmHKRFbY9JQwR2P9wB4GtOusmpLmMlPvvs\nlQIDAQAB\n-----END PUBLIC KEY-----\n",
+    "expect": {
+      "kind": "contains",
+      "value": "\"Invalid\""
+    }
+  },
+  {
+    "tool": "jwt",
+    "mode": "es256",
+    "input": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJjYXRhbG9nLXRlc3QifQ.A7GlQ8r61FVvRT09krrIHDS3Bs6ohzzhcT26xxWIGschkGCKKpLYbmI0fR3C357xbQ6pxc5Rh3ZvTZGalccPIQ",
+    "secondary": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEVuSrrkQBsmLEvPxyb5gPhxEpv8NH\nSfby5CdoIcjlphllAYfrPkdlzqB+LNDWg4gjD+IoZfN04hueNOX1FWYEHw==\n-----END PUBLIC KEY-----\n",
+    "expect": {
+      "kind": "contains",
+      "value": "\"Invalid\""
+    }
+  },
+  {
+    "tool": "jwt",
+    "mode": "es384",
+    "input": "eyJhbGciOiJFUzM4NCIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJjYXRhbG9nLXRlc3QifQ.A7h5v26WsE70YH89R-gqKQPjGFAafowHOzkY44ao_VzqOeEkTngVwTM9_mVaBS9UCvW5IR4zxKW8BT6mqMgEE1uaAUVL_nqg4WpWE04S0ftecqosMan8pcItUqUpAFRw",
+    "secondary": "-----BEGIN PUBLIC KEY-----\nMHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEQQrV1/dFma7j8MaE2KYN7xPa3j+k2DHi\nRAvTxL6t8WDjv9dxYjasSlxhYwbwCx1WkNqNYHZgtMBofVNjp0b5y30kZBPphuNW\nVYdKDmGkmuvYC1p+wn103IJD8coK/B+2\n-----END PUBLIC KEY-----\n",
+    "expect": {
+      "kind": "contains",
+      "value": "\"Invalid\""
+    }
+  },
+  {
+    "tool": "jwt",
+    "mode": "eddsa",
+    "input": "eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJjYXRhbG9nLXRlc3QifQ.A61gzhwUh1BM6n7Ov0KPZxUkzrYMNh9spmUKE7tgzkStuDZRF_scQbTNfT2l9MjqL4quna-dlkNT2HayENHkBA",
+    "secondary": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAoie7X2Bvu9nYCrWXEiSlk84Dm60D6h2WWxGuFmBohlg=\n-----END PUBLIC KEY-----\n",
+    "expect": {
+      "kind": "contains",
+      "value": "\"Invalid\""
+    }
+  },
+  {
+    "tool": "base64",
+    "mode": "decode",
+    "input": "%%%",
+    "expect": {
+      "kind": "error",
+      "value": "Invalid Base64"
+    }
+  },
+  {
+    "tool": "hex",
+    "mode": "encode",
+    "input": "한",
+    "expect": {
+      "kind": "error",
+      "value": "ASCII"
+    }
+  },
+  {
+    "tool": "hex-ascii",
+    "mode": "decode",
+    "input": "ff",
+    "expect": {
+      "kind": "error",
+      "value": "ASCII"
+    }
+  },
+  {
+    "tool": "url-codec",
+    "mode": "decode",
+    "input": "%GG",
+    "expect": {
+      "kind": "error",
+      "value": "Invalid percent"
+    }
+  },
+  {
+    "tool": "time",
+    "mode": "auto",
+    "input": "not-a-date",
+    "expect": {
+      "kind": "error",
+      "value": "Enter a Unix"
+    }
+  },
+  {
+    "tool": "regex",
+    "mode": "find",
+    "input": "abc",
+    "expect": {
+      "kind": "error",
+      "value": "Invalid regular expression"
+    },
+    "secondary": "["
+  },
+  {
+    "tool": "cron",
+    "mode": "",
+    "input": "bad",
+    "expect": {
+      "kind": "error",
+      "value": "Expected 5"
+    }
+  },
+  {
+    "tool": "color",
+    "mode": "",
+    "input": "not-color",
+    "expect": {
+      "kind": "error",
+      "value": ""
+    }
+  },
+  {
+    "tool": "qr",
+    "mode": "decode",
+    "input": "not-image",
+    "expect": {
+      "kind": "error",
+      "value": ""
+    }
+  },
+  {
+    "tool": "json-csv",
+    "mode": "",
+    "input": "{}",
+    "expect": {
+      "kind": "error",
+      "value": "Expected a JSON array"
+    }
+  },
+  {
+    "tool": "csv-json",
+    "mode": "format",
+    "input": "a,b\n1",
+    "expect": {
+      "kind": "error",
+      "value": ""
+    }
+  },
+  {
+    "tool": "number-base",
+    "mode": "hex",
+    "input": "NaN",
+    "expect": {
+      "kind": "error",
+      "value": ""
+    }
+  },
+  {
+    "tool": "random",
+    "mode": "numeric",
+    "input": "0",
+    "expect": {
+      "kind": "error",
+      "value": ""
+    }
+  },
+  {
+    "tool": "lorem",
+    "mode": "words",
+    "input": "1001",
+    "expect": {
+      "kind": "error",
+      "value": ""
+    }
+  },
+  {
+    "tool": "x509",
+    "mode": "",
+    "input": "bad",
+    "expect": {
+      "kind": "error",
+      "value": ""
+    }
+  },
+  {
+    "tool": "json-code",
+    "mode": "rust",
+    "input": "{",
+    "expect": {
+      "kind": "error",
+      "value": ""
+    }
+  },
+  {
+    "tool": "json-csv",
+    "mode": "",
+    "input": "[{\"nested\":{\"x\":\"A\"}}]",
+    "secondary": "{\"delimiter\":\";\",\"header\":true,\"flatten\":true}",
+    "expect": {
+      "kind": "contains",
+      "value": "nested.x"
+    }
+  },
+  {
+    "tool": "json-csv",
+    "mode": "",
+    "input": "[{\"name\":\"A\",\"age\":\"3\"}]",
+    "secondary": "{\"delimiter\":\";\",\"header\":false,\"flatten\":false}",
+    "expect": {
+      "kind": "equals",
+      "value": "A;3\n"
+    }
+  },
+  {
+    "tool": "csv-json",
+    "mode": "format",
+    "input": "name;age\nAda;3",
+    "secondary": "{\"delimiter\":\";\",\"header\":true,\"transpose\":false}",
+    "expect": {
+      "kind": "json",
+      "value": [
+        {
+          "name": "Ada",
+          "age": "3"
+        }
+      ]
+    }
+  },
+  {
+    "tool": "csv-json",
+    "mode": "format",
+    "input": "Ada;3",
+    "secondary": "{\"delimiter\":\";\",\"header\":false,\"transpose\":false}",
+    "expect": {
+      "kind": "json",
+      "value": [
+        [
+          "Ada",
+          "3"
+        ]
+      ]
+    }
+  },
+  {
+    "tool": "csv-json",
+    "mode": "format",
+    "input": "name,Ada,Bob\nage,3,4",
+    "secondary": "{\"delimiter\":\",\",\"header\":false,\"transpose\":true}",
+    "expect": {
+      "kind": "json",
+      "value": [
+        [
+          "name",
+          "age"
+        ],
+        [
+          "Ada",
+          "3"
+        ],
+        [
+          "Bob",
+          "4"
+        ]
+      ]
+    }
+  },
+  {
+    "tool": "cron",
+    "mode": "",
+    "input": "0 9 * * 1-5",
+    "secondary": "Asia/Seoul",
+    "expect": {
+      "kind": "contains",
+      "value": "\"timezone\": \"Asia/Seoul\""
+    }
+  },
+  {
+    "tool": "string-inspect",
+    "mode": "",
+    "input": "Apple apple banana",
+    "secondary": "{\"filter\":\"apple\",\"case_sensitive\":false}",
+    "expect": {
+      "kind": "contains",
+      "value": "\"filter_matches\": 2"
+    }
+  },
+  {
+    "tool": "string-inspect",
+    "mode": "",
+    "input": "Apple apple banana",
+    "secondary": "{\"filter\":\"apple\",\"case_sensitive\":true}",
+    "expect": {
+      "kind": "contains",
+      "value": "\"filter_matches\": 1"
+    }
+  },
+  {
+    "tool": "number-base",
+    "mode": "dec",
+    "input": "ff",
+    "secondary": "16",
+    "expect": {
+      "kind": "equals",
+      "value": "255"
+    }
+  },
+  {
+    "tool": "qr",
+    "mode": "generate",
+    "input": "Hello",
+    "secondary": "H",
+    "expect": {
+      "kind": "contains",
+      "value": "data:image/png;base64,"
+    }
+  }
+]

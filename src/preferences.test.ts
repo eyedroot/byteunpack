@@ -1,12 +1,25 @@
 import { describe, expect, it } from "vitest";
 import {
   defaultPreferences,
+  editorFontCss,
+  fontIsAvailable,
   normalizePreferences,
   paletteForTheme,
 } from "./preferences";
 import { defaultShortcuts } from "./shortcuts";
 
 describe("appearance preferences", () => {
+  it("retains custom font families and safely quotes them for CSS", () => {
+    const family = 'My "Developer" Font';
+    expect(normalizePreferences({ fontFamily: family }).fontFamily).toBe(
+      family,
+    );
+    expect(editorFontCss(family)).toBe('"My \\"Developer\\" Font", monospace');
+    expect(normalizePreferences({ fontFamily: "   " }).fontFamily).toBe(
+      "system",
+    );
+    expect(editorFontCss("menlo")).toBe('"Menlo", monospace');
+  });
   it("upgrades saved preferences without changing the existing appearance", () => {
     const saved = normalizePreferences({
       theme: "dark",
@@ -57,5 +70,32 @@ describe("shortcut preferences", () => {
     });
     expect(saved.shortcuts.newTab).toBe("Meta+Alt+KeyN");
     expect(saved.shortcuts.compareTabs).toBeNull();
+  });
+});
+
+describe("installed font detection", () => {
+  it("detects a font matching one generic fallback using the other fallback", () => {
+    const measure = (family: string, fallback: string) =>
+      family ? 100 : fallback === "monospace" ? 100 : 120;
+    expect(fontIsAvailable("Test Mono", measure)).toBe(true);
+  });
+
+  it("rejects an unavailable family when both fallback metrics are unchanged", () => {
+    const measure = (_family: string, fallback: string) =>
+      fallback === "monospace" ? 100 : 120;
+    expect(fontIsAvailable("Missing", measure)).toBe(false);
+  });
+});
+
+describe("font data decoding", () => {
+  it("accepts ordinary font bytes and rejects excessive or malformed payloads", async () => {
+    const { decodeFontBytes } = await import("./preferences");
+    expect(Array.from(decodeFontBytes(btoa("font")))).toEqual([
+      102, 111, 110, 116,
+    ]);
+    expect(() => decodeFontBytes("!")).toThrow();
+    expect(() =>
+      decodeFontBytes("A".repeat(Math.ceil((16 * 1024 * 1024) / 3) * 4 + 4)),
+    ).toThrow("too large");
   });
 });
