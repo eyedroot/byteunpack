@@ -9,7 +9,6 @@ import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import CodeMirror from "@uiw/react-codemirror";
-import { json } from "@codemirror/lang-json";
 import { findNext, findPrevious, openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
 import {
@@ -48,6 +47,7 @@ import { CommandPalette } from "./command-palette";
 import { RecentTabs, useRecentTabs } from "./recent-tabs";
 import { ToolIcon } from "./tool-icon";
 import { editorSearchKeys, focusedWorkspaceEditor } from "./editor-search";
+import { editorLanguage } from "./editor-language";
 import {
   displayShortcut,
   findShortcutAction,
@@ -75,13 +75,11 @@ type PaneView = "input" | "output" | "both";
 
 const maxAutoRunCharacters = 100_000;
 const textEditorExtensions = [EditorView.lineWrapping, editorSearchKeys];
-const jsonEditorExtensions = [json(), ...textEditorExtensions];
 const outputAccessibility = EditorView.contentAttributes.of({
   "aria-label": "Output",
   tabindex: "0",
 });
 const textOutputExtensions = [...textEditorExtensions, outputAccessibility];
-const jsonOutputExtensions = [...jsonEditorExtensions, outputAccessibility];
 const outputEditorSetup = {
   lineNumbers: true,
   foldGutter: false,
@@ -258,6 +256,7 @@ function App() {
         if (!stillCurrent()) return false;
         patchTab(id, {
           output,
+          outputMode: tab.mode,
           modified: false,
           manualRunRequired: false,
           error: "",
@@ -897,10 +896,7 @@ function App() {
     const imageType = ["base64-image", "qr"].includes(selected.id)
       ? /^data:image\/(png|jpeg|gif|webp);base64,/.exec(output)?.[1]
       : undefined;
-    const language =
-      selected.id === "json"
-        ? jsonEditorExtensions
-        : textEditorExtensions;
+    const language = [...editorLanguage(selectedId, mode, "input"), ...textEditorExtensions];
     const inputSessionKey = `${groupId}/${activeId}/${selectedId}/input`;
     const changedSessionKey = `${groupId}/${activeId}/${selectedId}/changed`;
     const applyInput = (value: string) => editTab(activeId, { input: value });
@@ -1243,7 +1239,7 @@ function App() {
                   height="100%"
                   theme={editorThemes[theme]}
                   extensions={
-                    selectedId === "json" ? jsonOutputExtensions : textOutputExtensions
+                    [...editorLanguage(selectedId, tab.outputMode ?? mode, "output"), ...textOutputExtensions]
                   }
                   editable={false}
                   readOnly

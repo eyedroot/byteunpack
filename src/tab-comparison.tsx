@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type Ref } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { json } from "@codemirror/lang-json";
 import { EditorView } from "@codemirror/view";
 import CodeMirror from "@uiw/react-codemirror";
 import { ArrowLeftRight, X } from "lucide-react";
 import { editorThemes } from "./editor-theme";
 import { editorSearchKeys } from "./editor-search";
+import { editorLanguage } from "./editor-language";
 import { diffLineDecorations, parseDiffLines } from "./inline-diff";
 import type { WorkspaceTab } from "./workspace-tabs";
 import "./tab-comparison.css";
@@ -225,7 +225,7 @@ export function TabComparison({
               height="100%"
               theme={editorThemes[theme]}
               extensions={[
-                ...(tab.toolId === "json" ? [json()] : []),
+                ...editorLanguage(tab.toolId, selection.source === "output" ? (tab.outputMode ?? tab.mode) : tab.mode, selection.source),
                 EditorView.lineWrapping,
                 editorSearchKeys,
                 EditorView.contentAttributes.of({ tabindex: "0", "aria-label": side + " comparison" }),

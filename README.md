@@ -14,9 +14,9 @@ Offline developer tools for formatting, inspecting, and converting data. The des
 
 ## Download for macOS
 
-[Download ByteUnpack 0.1.0 for Apple Silicon](https://github.com/eyedroot/byteunpack/releases/download/v0.1.0/ByteUnpack-0.1.0-macOS-arm64.zip) · [Release notes and checksum](https://github.com/eyedroot/byteunpack/releases/tag/v0.1.0)
+[Download ByteUnpack 0.1.1 for Apple Silicon](https://github.com/eyedroot/byteunpack/releases/download/v0.1.1/ByteUnpack-0.1.1-macOS-arm64.zip) · [Release notes and checksum](https://github.com/eyedroot/byteunpack/releases/tag/v0.1.1)
 
-Requires macOS 14 or later. Extract `ByteUnpack.app` from the ZIP, move it to Applications, and open it. The app carries a Developer ID Application signature. Apple notarization is still outstanding.
+Requires macOS 14 or later. Extract `ByteUnpack.app` from the ZIP, move it to Applications, and open it. The app is signed with Developer ID Application and includes its Apple notarization ticket.
 
 ## Desktop controls
 

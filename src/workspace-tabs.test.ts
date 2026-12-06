@@ -123,6 +123,7 @@ describe("tool drafts and tab order", () => {
       patch: {
         input: '{"a":2}',
         output: '{ "a": 1 }',
+        outputMode: "minify",
         mode: "format",
         modified: true,
         manualRunRequired: true,
@@ -139,6 +140,7 @@ describe("tool drafts and tab order", () => {
       input: "",
       mode: "encode",
       output: undefined,
+      outputMode: undefined,
       modified: false,
       manualRunRequired: false,
     });
@@ -157,6 +159,7 @@ describe("tool drafts and tab order", () => {
       toolId: "json",
       input: '{"a":2}',
       output: '{ "a": 1 }',
+      outputMode: "minify",
       modified: true,
       manualRunRequired: true,
     });

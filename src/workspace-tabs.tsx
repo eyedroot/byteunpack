@@ -23,6 +23,7 @@ export type WorkspaceTab = {
   secondary: string;
   parameters: Parameters;
   output?: string;
+  outputMode?: string;
   modified?: boolean;
   manualRunRequired?: boolean;
   error: string;
@@ -35,6 +36,7 @@ export type WorkspaceTab = {
       | "secondary"
       | "parameters"
       | "output"
+      | "outputMode"
       | "modified"
       | "manualRunRequired"
       | "error"
@@ -376,7 +378,7 @@ export function workspaceTabsReducer(
         tabs: state.tabs.map((tab) => {
           if (tab.id !== action.id || tab.toolId === action.toolId) return tab;
           const {
-            mode, input, secondary, parameters, output, modified,
+            mode, input, secondary, parameters, output, outputMode, modified,
             manualRunRequired, error,
           } = tab;
           const drafts = {
@@ -387,6 +389,7 @@ export function workspaceTabsReducer(
               secondary,
               parameters,
               output,
+              outputMode,
               modified,
               manualRunRequired,
               error,
@@ -398,6 +401,7 @@ export function workspaceTabsReducer(
             secondary: "",
             parameters: {},
             output: undefined,
+            outputMode: undefined,
             modified: false,
             manualRunRequired: false,
             error: "",

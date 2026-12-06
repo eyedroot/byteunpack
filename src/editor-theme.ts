@@ -6,7 +6,7 @@ import { tags } from "@lezer/highlight";
 const highlights = syntaxHighlighting(
   HighlightStyle.define([
     { tag: tags.string, color: "var(--code-string)" },
-    { tag: [tags.propertyName, tags.attributeName], color: "var(--code-key)" },
+    { tag: [tags.propertyName, tags.attributeName, tags.tagName], color: "var(--code-key)" },
     {
       tag: [tags.number, tags.integer, tags.float],
       color: "var(--code-number)",
