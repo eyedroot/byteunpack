@@ -7,6 +7,9 @@ import React, {
 } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { UpdateDialog } from "./update-dialog";
+import type { UpdateResult } from "./preferences";
 import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import CodeMirror from "@uiw/react-codemirror";
 import { findNext, findPrevious, openSearchPanel } from "@codemirror/search";
@@ -368,7 +371,31 @@ function App() {
   const editorFont = useEditorFont(preferences.fontFamily);
   const theme = useResolvedTheme(preferences.theme);
   const activePalette = paletteForTheme(preferences, theme);
-  const update = useAutomaticUpdates(preferences.autoUpdate);
+  const automaticUpdate = useAutomaticUpdates(preferences.autoUpdate);
+  const [update, setUpdate] = useState<UpdateResult | null>(null);
+  const [updateOpen, setUpdateOpen] = useState(false);
+  useEffect(() => {
+    if (automaticUpdate === undefined) return;
+    setUpdate(automaticUpdate);
+    setUpdateOpen(automaticUpdate !== null);
+  }, [automaticUpdate]);
+  useEffect(() => {
+    let active = true;
+    const unlisten = listen<UpdateResult>("update-checked", ({ payload }) => {
+      if (!active) return;
+      if (payload.updateAvailable) {
+        setUpdate(payload);
+        setUpdateOpen(true);
+      } else {
+        setUpdate(null);
+        setUpdateOpen(false);
+      }
+    });
+    return () => {
+      active = false;
+      void unlisten.then((dispose) => dispose()).catch(() => {});
+    };
+  }, []);
   const { autoRun, layout } = preferences;
   const filePicker = useRef<HTMLInputElement>(null);
   const renameButton = useRef<HTMLButtonElement>(null);
@@ -728,7 +755,7 @@ function App() {
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.isComposing) return;
+      if (event.isComposing || updateOpen) return;
       if (event.key === "Escape") {
         if (recentTabsOpen) return;
         setPalette(false);
@@ -758,7 +785,7 @@ function App() {
     // Take app shortcuts before the focused editor processes the key.
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [actions, preferences.shortcuts, recentTabsOpen]);
+  }, [actions, preferences.shortcuts, recentTabsOpen, updateOpen]);
 
   function readInputFile(file: File, targetId: string, groupId: string) {
     const target = currentTabs.current.find((tab) => tab.id === targetId);
@@ -1578,15 +1605,12 @@ function App() {
       {update?.updateAvailable && (
         <button
           className="update-pill"
-          onClick={() =>
-            void invoke("open_releases").catch((reason) =>
-              patchTab(activeId, { error: String(reason) }),
-            )
-          }
+          onClick={() => setUpdateOpen(true)}
         >
           ByteUnpack {update.latest} is available
         </button>
       )}
+      {update && updateOpen && <UpdateDialog update={update} onClose={() => setUpdateOpen(false)} />}
       {recentTabsOpen && (
         <RecentTabs
           entries={recentTabs}

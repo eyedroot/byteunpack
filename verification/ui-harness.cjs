@@ -31,6 +31,7 @@ async function withApp(test) {
   const dist = path.join(root, "dist");
   const files = [
     "index.html",
+    "update-icon.png",
     ...(await readdir(path.join(dist, "assets"))).map(
       (name) => "assets/" + name,
     ),
@@ -66,6 +67,7 @@ async function withApp(test) {
         ".html": "text/html",
         ".js": "application/javascript",
         ".css": "text/css",
+        ".png": "image/png",
       };
       await route.fulfill({
         body: resources.get(file),
@@ -110,7 +112,26 @@ async function withApp(test) {
             if (bridge.update instanceof Error) throw bridge.update;
             return bridge.update;
           case "open_releases":
+          case "show_main_window":
             return;
+          case "download_update": {
+            const callbackId = Number(args.onProgress.replace("__CHANNEL__:", ""));
+            let index = 0;
+            const send = (payload) => page.evaluate((detail) => {
+              window.dispatchEvent(new CustomEvent("fixture-channel", { detail }));
+            }, { callbackId, ...payload });
+            try {
+              return await bridge.downloadUpdate(args, (progress) =>
+                send({ message: progress, index: index++ })
+              );
+            } finally {
+              await send({ end: true, index });
+            }
+          }
+          case "cancel_update":
+            return bridge.cancelUpdate?.(args);
+          case "install_update":
+            return bridge.installUpdate?.(args);
           case "plugin:event|listen":
             return args.handler;
           case "plugin:event|unlisten":
@@ -160,7 +181,10 @@ async function withApp(test) {
             listeners.set(args.handler, args.event);
           if (cmd === "plugin:event|unlisten") listeners.delete(args.eventId);
           try {
-            return await window.desktopInvoke(cmd, args);
+            return await window.desktopInvoke(cmd, cmd === "download_update" ? {
+              ...args,
+              onProgress: args.onProgress.toJSON(),
+            } : args);
           } catch (error) {
             throw error.message;
           }
@@ -177,6 +201,9 @@ async function withApp(test) {
             callbacks.get(id)?.({ event: name, id, payload: detail.payload });
         }
       });
+      window.addEventListener("fixture-channel", ({ detail }) =>
+        callbacks.get(detail.callbackId)?.(detail)
+      );
     });
     const page = await context.newPage();
     await page.goto(url);

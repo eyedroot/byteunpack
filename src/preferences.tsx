@@ -9,6 +9,7 @@ import {
 import { ShortcutSettings } from "./shortcut-settings";
 import "./preferences.css";
 import { ThemePreview } from "./theme-preview";
+import { version as APP_VERSION } from "../package.json";
 
 export type Preferences = {
   theme: "system" | "light" | "dark";
@@ -37,14 +38,16 @@ export const defaultPreferences: Preferences = {
 const PREFERENCES_KEY = "byteunpack-preferences";
 const LEGACY_THEME_KEY = "byteunpack-theme";
 const PREFERENCES_EVENT = "preferences-changed";
-const UPDATE_CHECK_KEY = "byteunpack-last-update-check";
-const UPDATE_INTERVAL = 24 * 60 * 60 * 1000;
+const AVAILABLE_UPDATE_KEY = "byteunpack-available-update";
+const UPDATE_INTERVAL = 60 * 60 * 1000;
 
-type UpdateResult = {
+export type UpdateResult = {
   current: string;
   latest: string | null;
   updateAvailable: boolean;
   releaseUrl: string | null;
+  notes?: string | null;
+  canInstall: boolean;
 };
 
 let pendingUpdateCheck: Promise<UpdateResult> | null = null;
@@ -316,33 +319,39 @@ export function useResolvedTheme(
 }
 
 export function useAutomaticUpdates(enabled: boolean) {
-  const [availableUpdate, setAvailableUpdate] = useState<UpdateResult | null>(
-    null,
-  );
+  const [availableUpdate, setAvailableUpdate] = useState<UpdateResult | null | undefined>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(AVAILABLE_UPDATE_KEY) ?? "null") as UpdateResult | null;
+      return saved?.current === APP_VERSION && saved.updateAvailable ? saved : undefined;
+    } catch {
+      return undefined;
+    }
+  });
 
   useEffect(() => {
     if (!enabled) {
-      setAvailableUpdate(null);
+      setAvailableUpdate(undefined);
       return;
     }
     let cancelled = false;
-    function checkIfDue() {
-      const lastCheck = Number(localStorage.getItem(UPDATE_CHECK_KEY) ?? "0");
-      if (
-        Number.isFinite(lastCheck) &&
-        Date.now() - lastCheck < UPDATE_INTERVAL
-      )
-        return;
+    function check() {
       void checkForNewRelease()
         .then((result) => {
-          localStorage.setItem(UPDATE_CHECK_KEY, String(Date.now()));
-          if (!cancelled)
-            setAvailableUpdate(result.updateAvailable ? result : null);
+          if (cancelled) return;
+          const available = result.updateAvailable ? result : null;
+          localStorage.setItem(AVAILABLE_UPDATE_KEY, JSON.stringify(available));
+          setAvailableUpdate((previous) =>
+            previous !== undefined &&
+            previous?.latest === available?.latest &&
+            previous?.canInstall === available?.canInstall
+              ? previous
+              : available,
+          );
         })
         .catch(() => {});
     }
-    checkIfDue();
-    const timer = window.setInterval(checkIfDue, 60 * 60 * 1000);
+    check();
+    const timer = window.setInterval(check, UPDATE_INTERVAL);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
@@ -407,7 +416,12 @@ export function PreferencesWindow() {
     try {
       const result = await checkForNewRelease();
       setUpdate(result);
-      localStorage.setItem(UPDATE_CHECK_KEY, String(Date.now()));
+      localStorage.setItem(
+        AVAILABLE_UPDATE_KEY,
+        JSON.stringify(result.updateAvailable ? result : null),
+      );
+      await emit("update-checked", result);
+      if (result.updateAvailable) await invoke("show_main_window");
     } catch (reason) {
       setUpdate(null);
       setUpdateError(String(reason));
@@ -613,7 +627,7 @@ export function PreferencesWindow() {
               <label className="preferences-row">
                 <span>
                   <strong>Check for updates automatically</strong>
-                  <small>Check for a newer release once a day.</small>
+                  <small>Check at startup and hourly while ByteUnpack is open.</small>
                 </span>
                 <input
                   type="checkbox"

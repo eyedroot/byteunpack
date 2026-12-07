@@ -24,3 +24,13 @@ When adding a tool or operation, add a successful example with an independent ex
 On an unlocked Mac, open the current app and run `swift verification/titlebar.swift` with Accessibility access. It verifies the center of all three native window buttons against the sidebar toggle in the web toolbar, in points.
 
 Run `swift verification/window-drag.swift` on an unlocked Mac with Accessibility access to check the real window movement. The check drags the newest ByteUnpack window and returns it to its starting position. Pass the bundle identifier as the first argument to use an isolated QA app.
+
+## macOS update assets
+
+Include the notarized and stapled app in both the installation ZIP and the updater tarball. Create the tarball with a single top-level `ByteUnpack.app` directory. Sign the tarball with the existing updater key and the same version declared in the release manifest:
+
+```sh
+npm run tauri -- signer sign --app-version "$version" "$updater_archive"
+```
+
+Provide the private key via `TAURI_SIGNING_PRIVATE_KEY_PATH` and its password via `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The configured public key must match. Upload the tarball, its `.sig` file, and `latest.json` alongside the ZIP and checksum. The manifest uses the release version and a `darwin-aarch64` entry with the tarball URL and the contents of the signature file. Attach all assets to the draft before marking the release latest.

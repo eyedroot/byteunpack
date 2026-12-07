@@ -21,6 +21,49 @@ async function replaceInput(group, value) {
   await group.locator(".input-pane [contenteditable=true]").fill(value);
 }
 
+test("default tabs keep their width and the tab strip scrolls only horizontally", async () => {
+  await withApp(async ({ page }) => {
+    const groups = page.locator("[data-workspace-group]");
+    const group = groups.first();
+    const tabs = group.locator(".workspace-tab");
+    const tabList = group.getByRole("tablist", { name: "Workspace tabs" });
+    const tabWidth = (index) =>
+      tabs.nth(index).evaluate((tab) => tab.getBoundingClientRect().width);
+    const verticalOverflow = (list) =>
+      list.evaluate((element) => element.scrollHeight - element.clientHeight);
+    const addTab = group.getByRole("button", { name: "New tab", exact: true });
+
+    await page.emulateMedia({ colorScheme: "light" });
+    await tabs.first().waitFor();
+    const firstWidth = await tabWidth(0);
+    assert.equal(await verticalOverflow(tabList), 0, "Single tab should fit vertically");
+    await addTab.click();
+    assert.equal(await tabWidth(0), firstWidth);
+    assert.equal(await tabWidth(1), firstWidth);
+    await group.getByRole("tab", { name: "Tab 1", exact: true }).click();
+    assert.equal(await tabWidth(0), firstWidth);
+    assert.equal(await tabWidth(1), firstWidth);
+
+    for (let index = 0; index < 7; index++) await addTab.click();
+    await page.setViewportSize({ width: 780, height: 560 });
+    await page.emulateMedia({ colorScheme: "dark" });
+    const activeTab = group.getByRole("tab", { selected: true });
+    await activeTab.press("Home");
+    await activeTab.press("End");
+    const lastTab = group.getByRole("tab", { name: "Tab 9", exact: true });
+    assert.ok(await lastTab.evaluate((tab) => tab === document.activeElement));
+    assert.equal(await lastTab.getAttribute("aria-selected"), "true");
+    assert.ok(await tabList.evaluate((element) => element.scrollLeft > 0));
+    assert.equal(await verticalOverflow(tabList), 0, "Overflowing tabs should still fit vertically");
+
+    await page.keyboard.press("Meta+Backslash");
+    await groups.nth(1).waitFor();
+    for (const list of await page.getByRole("tablist", { name: "Workspace tabs" }).all()) {
+      assert.equal(await verticalOverflow(list), 0, "Split tab strips should fit vertically");
+    }
+  });
+});
+
 test("tool-specific drafts, keyboard palette and tab rename survive navigation", async () => {
   await withApp(async ({ page }) => {
     const group = page.locator("[data-workspace-group]").first();
@@ -490,7 +533,7 @@ test("an empty result can be distinguished from pending input, copied and saved"
   });
 });
 
-test("automatic update checks obey the preference and interval, and a manual retry recovers", async () => {
+test("automatic updates check at startup, and Settings can reopen the same offer", async () => {
   await withApp(async ({ page, context, url, bridge }) => {
     const checks = () =>
       bridge.calls.filter((c) => c.command === "check_for_updates").length;
@@ -514,15 +557,17 @@ test("automatic update checks obey the preference and interval, and a manual ret
       releaseUrl: "https://github.com/eyedroot/byteunpack/releases",
     };
     await toggle.check();
-    await page
-      .getByRole("button", { name: "ByteUnpack 0.1.3 is available" })
-      .waitFor();
+    const dialog = page.getByRole("dialog", { name: "ByteUnpack update available" });
+    await dialog.waitFor();
     assert.equal(checks(), 1);
-    await page.reload();
-    await page.getByRole("tab").first().waitFor();
-    assert.equal(checks(), 1, "Reload should respect the daily interval");
-    await toggle.uncheck();
+    await dialog.getByRole("button", { name: "Later" }).click();
+    await dialog.waitFor({ state: "hidden" });
     bridge.update = new Error("Offline");
+    await page.reload();
+    await dialog.waitFor();
+    assert.equal(checks(), 2, "Startup should check again and retain a known offer offline");
+    await dialog.getByRole("button", { name: "Later" }).click();
+    await toggle.uncheck();
     await check.click();
     await settings
       .getByText(/Could not check for updates: .*Offline/)
@@ -534,9 +579,67 @@ test("automatic update checks obey the preference and interval, and a manual ret
       releaseUrl: "https://github.com/eyedroot/byteunpack/releases",
     };
     await check.click();
-    await settings.getByRole("button", { name: "View release" }).click();
+    await dialog.getByRole("button", { name: "View release" }).click();
     assert.ok(bridge.calls.some((call) => call.command === "open_releases"));
-    assert.equal(checks(), 3);
+    assert.ok(bridge.calls.some((call) => call.command === "show_main_window"));
+    assert.equal(checks(), 4);
+    await dialog.getByRole("button", { name: "Later" }).click();
+    const offerButton = page.getByRole("button", { name: "ByteUnpack 0.1.3 is available" });
+    await offerButton.waitFor();
+    bridge.update = { current: "0.1.2", latest: "0.1.2", updateAvailable: false };
+    await toggle.check();
+    await offerButton.waitFor({ state: "hidden" });
+    assert.equal(checks(), 5);
+  });
+});
+
+test("signed updates show progress, cancel and retry, then install on explicit confirmation", async () => {
+  await withApp(async ({ page, context, url, bridge }) => {
+    bridge.update = {
+      current: "0.1.2",
+      latest: "v0.1.3",
+      updateAvailable: true,
+      canInstall: true,
+      notes: "A sample update",
+    };
+    const settings = await context.newPage();
+    await settings.goto(url + "/#settings");
+    await settings.getByRole("button", { name: "General", exact: true }).click();
+    await settings.getByRole("button", { name: "Check now", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByText("A sample update", { exact: true }).waitFor();
+    assert.ok(await dialog.locator("img").evaluate((image) => image.naturalWidth > 0));
+    const download = dialog.getByRole("button", { name: "Download Update" });
+    let resolveDownload;
+    bridge.downloadUpdate = async (_, progress) => {
+      await progress({ downloaded: 64, total: 100 });
+      return new Promise((resolve) => { resolveDownload = resolve; });
+    };
+    bridge.cancelUpdate = () => resolveDownload(false);
+    await download.click();
+    await dialog.getByText("64%", { exact: true }).waitFor();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await dialog.waitFor({ state: "hidden" });
+    const firstDownload = bridge.calls.find((call) => call.command === "download_update");
+    assert.equal(
+      bridge.calls.find((call) => call.command === "cancel_update").args.requestId,
+      firstDownload.args.requestId,
+    );
+    await page.getByRole("button", { name: "ByteUnpack v0.1.3 is available" }).click();
+    bridge.downloadUpdate = async () => { throw Error("Signature verification failed"); };
+    await download.click();
+    await dialog.getByRole("alert").filter({ hasText: "Signature verification failed" }).waitFor();
+    bridge.downloadUpdate = async () => true;
+    await download.click();
+    const install = dialog.getByRole("button", { name: "Install and Restart" });
+    await install.waitFor();
+    assert.equal(bridge.calls.filter((call) => call.command === "install_update").length, 0);
+    await install.click();
+    await dialog.getByRole("heading", { name: "Installing update" }).waitFor();
+    const lastDownload = bridge.calls.filter((call) => call.command === "download_update").at(-1);
+    const installed = bridge.calls.find((call) => call.command === "install_update");
+    assert.equal(installed.args.requestId, lastDownload.args.requestId);
+    assert.notEqual(installed.args.requestId, firstDownload.args.requestId);
   });
 });
 

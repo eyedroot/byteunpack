@@ -1,3 +1,5 @@
+mod updater;
+
 use base64::{engine::general_purpose::STANDARD, Engine};
 use byteunpack_core::RunOptions;
 use serde::{Deserialize, Serialize};
@@ -384,6 +386,8 @@ struct UpdateStatus {
     latest: Option<String>,
     update_available: bool,
     release_url: Option<String>,
+    notes: Option<String>,
+    can_install: bool,
 }
 
 #[derive(Deserialize)]
@@ -400,6 +404,8 @@ fn update_status(current: &str, latest: Option<LatestRelease>) -> Result<UpdateS
             latest: None,
             update_available: false,
             release_url: None,
+            notes: None,
+            can_install: false,
         });
     };
     let version = semver::Version::parse(release.tag_name.trim_start_matches('v'))
@@ -411,12 +417,39 @@ fn update_status(current: &str, latest: Option<LatestRelease>) -> Result<UpdateS
         latest: Some(release.tag_name),
         update_available,
         release_url: Some(RELEASES_URL.to_owned()),
+        notes: None,
+        can_install: false,
     })
 }
 
 #[tauri::command]
 async fn check_for_updates(app: tauri::AppHandle) -> Result<UpdateStatus, String> {
     let current = app.package_info().version.to_string();
+    if updater::SUPPORTED {
+        match updater::check(&app, Duration::from_secs(10)).await {
+            Ok(Some(update)) => {
+                return Ok(UpdateStatus {
+                    current,
+                    latest: Some(format!("v{}", update.version)),
+                    update_available: true,
+                    release_url: Some(RELEASES_URL.to_owned()),
+                    notes: update.body,
+                    can_install: true,
+                });
+            }
+            Ok(None) => {
+                return update_status(
+                    &current,
+                    Some(LatestRelease {
+                        tag_name: current.clone(),
+                        prerelease: false,
+                    }),
+                );
+            }
+            Err(tauri_plugin_updater::Error::ReleaseNotFound) => {}
+            Err(error) => return Err(format!("Could not check releases: {error}")),
+        }
+    }
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(10))
         .redirect(reqwest::redirect::Policy::none())
@@ -548,9 +581,22 @@ fn show_main(app: &tauri::AppHandle) {
     }
 }
 
+#[tauri::command]
+async fn show_main_window(app: tauri::AppHandle) {
+    show_main(&app);
+}
+
 pub fn run() {
     tauri::Builder::default()
         .manage(Mutex::new(ActivationShortcutState::default()))
+        .manage(updater::UpdateState::default())
+        .plugin(
+            tauri_plugin_updater::Builder::new()
+                .default_version_comparator(|current, release| {
+                    release.version.pre.is_empty() && release.version > current
+                })
+                .build(),
+        )
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(
@@ -628,6 +674,10 @@ pub fn run() {
             set_drag_regions,
             open_settings,
             check_for_updates,
+            show_main_window,
+            updater::download_update,
+            updater::cancel_update,
+            updater::install_update,
             open_releases,
             save_output,
             set_activation_shortcut,

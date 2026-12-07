@@ -3,7 +3,6 @@
   align-items: stretch;
   flex-shrink: 0;
   min-width: 0;
-  height: 36px;
   border-bottom: 1px solid var(--line-soft);
   background: var(--surface);
 }
@@ -12,6 +11,7 @@
   display: flex;
   min-width: 0;
   overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: thin;
 }
 
@@ -19,8 +19,9 @@
   display: flex;
   align-items: center;
   flex: 0 0 auto;
-  min-width: 104px;
+  min-width: 136px;
   max-width: 240px;
+  min-height: 35px;
   padding: 0 var(--space-1, 4px) 0 var(--space-3, 12px);
   border-right: 1px solid var(--line-soft);
   color: var(--muted);
@@ -38,10 +39,11 @@
 }
 
 .workspace-tab-select {
+  align-self: stretch;
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  padding: var(--space-2, 8px) var(--space-1, 4px);
+  padding: 0 var(--space-1, 4px);
   border: 0;
   background: transparent;
   color: inherit;

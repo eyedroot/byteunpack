@@ -10,9 +10,9 @@ macOS에서 오프라인으로 쓰는 개발 도구입니다. 데이터를 붙�
 
 ## macOS 다운로드
 
-[ByteUnpack 0.1.1 Apple Silicon용 다운로드](https://github.com/eyedroot/byteunpack/releases/download/v0.1.1/ByteUnpack-0.1.1-macOS-arm64.zip) · [릴리스 노트와 체크섬](https://github.com/eyedroot/byteunpack/releases/tag/v0.1.1)
+[ByteUnpack 0.1.2 Apple Silicon용 다운로드](https://github.com/eyedroot/byteunpack/releases/download/v0.1.2/ByteUnpack-0.1.2-macOS-arm64.zip) · [릴리스 노트와 체크섬](https://github.com/eyedroot/byteunpack/releases/tag/v0.1.2)
 
-macOS 14 이상에서 실행할 수 있습니다. ZIP을 풀고 `ByteUnpack.app`을 응용 프로그램 폴더로 옮긴 뒤 실행하세요. 앱은 Developer ID Application으로 서명했으며 Apple 공증 티켓을 포함합니다.
+macOS 14 이상에서 실행할 수 있습니다. ZIP을 풀고 `ByteUnpack.app`을 응용 프로그램 폴더로 옮긴 뒤 실행하세요. 앱은 Developer ID Application으로 서명했으며 Apple 공증 티켓을 포함합니다. 이전 버전에서 올릴 때는 0.1.2를 한 번 직접 설치하세요. 이후에는 앱의 업데이트 팝업에서 다운로드하고 설치할 수 있습니다.
 
 ## 테마
 

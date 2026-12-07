@@ -1,0 +1,22 @@
+.update-dialog {
+  width: min(440px, calc(100% - 32px));
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: var(--shadow-floating);
+}
+.update-dialog::backdrop { background: rgb(12 22 34 / 33%); }
+.update-dialog-content { display: grid; gap: var(--space-4); padding: var(--space-6); }
+.update-dialog header { display: flex; align-items: center; gap: var(--space-3); }
+.update-dialog header img { width: 52px; height: 52px; object-fit: contain; }
+.update-dialog h2 { margin: 0 0 var(--space-1); font-size: var(--text-xl); line-height: 1.25; }
+.update-dialog p { margin: 0; color: var(--muted); }
+.update-notes { max-height: 180px; overflow: auto; padding: var(--space-3) var(--space-4); border: 1px solid var(--line-soft); border-radius: var(--radius-md); background: var(--panel-alt); }
+.update-notes p { margin-top: var(--space-1); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.update-dialog footer { display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-6); border-top: 1px solid var(--line-soft); }
+.update-dialog footer .ui-button { min-height: var(--control-md); padding-inline: var(--space-3); }
+.update-progress-label { display: flex; justify-content: space-between; margin-bottom: var(--space-2); font-variant-numeric: tabular-nums; }
+.update-dialog progress { width: 100%; height: 7px; accent-color: var(--accent); }
+.update-dialog .update-error { color: var(--error); overflow-wrap: anywhere; }
