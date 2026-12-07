@@ -14,7 +14,7 @@ Offline developer tools for formatting, inspecting, and converting data. The des
 
 ## Download for macOS
 
-[Download ByteUnpack 0.1.2 for Apple Silicon](https://github.com/eyedroot/byteunpack/releases/download/v0.1.2/ByteUnpack-0.1.2-macOS-arm64.zip) · [Release notes and checksum](https://github.com/eyedroot/byteunpack/releases/tag/v0.1.2)
+[Download ByteUnpack 0.1.3 for Apple Silicon](https://github.com/eyedroot/byteunpack/releases/download/v0.1.3/ByteUnpack-0.1.3-macOS-arm64.zip) · [Release notes and checksum](https://github.com/eyedroot/byteunpack/releases/tag/v0.1.3)
 
 Requires macOS 14 or later. Extract `ByteUnpack.app` from the ZIP, move it to Applications, and open it. The app is signed with Developer ID Application and includes its Apple notarization ticket.
 
@@ -24,9 +24,9 @@ Requires macOS 14 or later. Extract `ByteUnpack.app` from the ZIP, move it to Ap
 - **⌘K** finds tools and commands. **⌘,** opens the Settings window.
 - **⌘↵** runs the current tool. **⌘⇧V** pastes input, **⌘⇧C** copies output, and **⌘S** saves it.
 - **⌘1** switches to a single pane, **⌘2** splits side by side, and **⌘3** stacks the panes. Drag the divider to resize the panes.
-- **⌘T** opens a new tab. Double-click a tab name to rename it. Drag a tab to the right or bottom edge of the workspace to split. The split opens each document’s input, with **Output** and **Both** controls in each group. Use **Compare tabs** in the toolbar to show a text diff. Tab contents stay in the current app session.
+- **⌘T** opens a new tab. Double-click a tab name to rename it. Drag a tab to the right or bottom edge of the workspace to split. The split opens each document’s input, with **Output** and **Both** controls in each group. Use **Compare tabs** in the toolbar to show a text diff. Open tabs and their contents are saved locally and restored at launch. The main window remembers its last size and maximized or full-screen state. To stop saving and restoring tabs, turn off **Restore tabs on launch** in **Settings → General**.
 - Opening a file keeps the previous output visible and marks the input **Modified**. Click **Run** to process the new file. Small edits follow the **Auto run** setting.
-- **Settings → General** includes **Check for updates automatically** and **Check now**. On Apple Silicon, the update dialog downloads signed releases in-app and asks before installing and restarting. Install 0.1.2 manually once when upgrading from an older version.
+- **Settings → General** includes **Check for updates automatically** and **Check now**. On Apple Silicon, the update dialog downloads signed releases in-app and asks before installing and restarting. In-app updates start with 0.1.2. Use the ZIP download to upgrade from earlier versions.
 - **⌘⇧[** and **⌘⇧]** switch between tabs. In **Settings → Keyboard shortcuts**, click a field and press a key combination to change it. Use **Clear** to unassign a shortcut or **Reset** to restore the defaults.
 
 ![ByteUnpack appearance settings with theme previews and editor font](docs/screenshots/byteunpack-settings.jpg)

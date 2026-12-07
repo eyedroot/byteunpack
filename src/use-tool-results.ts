@@ -1,0 +1,140 @@
+import { useCallback, useRef, useState, type RefObject } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { writeText } from "@tauri-apps/plugin-clipboard-manager";
+import { secondaryInput } from "./tool-options";
+import type { WorkspaceTab, useWorkspaceTabs } from "./workspace-tabs";
+
+const imageTypes: Record<string, string> = {
+  png: "png",
+  jpeg: "jpg",
+  gif: "gif",
+  webp: "webp",
+};
+
+export function useToolResults(
+  currentTabs: RefObject<WorkspaceTab[]>,
+  patchTab: ReturnType<typeof useWorkspaceTabs>["patchTab"],
+) {
+  const [savedTab, setSavedTab] = useState<string | null>(null);
+  const [copiedTab, setCopiedTab] = useState<string | null>(null);
+  const runRequests = useRef(new Map<string, number>());
+  const nextRunRequest = useCallback((id: string) => {
+    const request = (runRequests.current.get(id) ?? 0) + 1;
+    runRequests.current.set(id, request);
+    return request;
+  }, []);
+
+  const runSplitTab = useCallback(
+    async (id: string) => {
+      const tab = currentTabs.current.find((item) => item.id === id);
+      if (!tab || tab.unloaded) return false;
+      const request = nextRunRequest(id);
+      const stillCurrent = () => {
+        const latest = currentTabs.current.find((item) => item.id === id);
+        return (
+          latest &&
+          latest.input === tab.input &&
+          latest.toolId === tab.toolId &&
+          latest.mode === tab.mode &&
+          latest.parameters === tab.parameters &&
+          latest.secondary === tab.secondary &&
+          runRequests.current.get(id) === request
+        );
+      };
+      try {
+        const output = await invoke<string>("run_tool", {
+          tool: tab.toolId,
+          input: tab.input,
+          options: {
+            mode: tab.mode,
+            secondary: secondaryInput(
+              tab.toolId,
+              tab.mode,
+              tab.parameters,
+              tab.secondary,
+            ),
+          },
+        });
+        if (!stillCurrent()) return false;
+        patchTab(id, {
+          output,
+          outputMode: tab.mode,
+          modified: false,
+          manualRunRequired: false,
+          error: "",
+        });
+        return true;
+      } catch (reason) {
+        if (stillCurrent())
+          patchTab(id, { error: String(reason) });
+        return false;
+      }
+    },
+    [nextRunRequest, patchTab],
+  );
+
+  const resultStillCurrent = useCallback((tab: WorkspaceTab) => {
+    const latest = currentTabs.current.find((item) => item.id === tab.id);
+    return latest?.toolId === tab.toolId && latest.output === tab.output;
+  }, []);
+
+  const copyTab = useCallback(
+    async (tab: WorkspaceTab) => {
+      if (tab.output === undefined) return;
+      try {
+        await writeText(tab.output);
+        if (!resultStillCurrent(tab)) return;
+        setCopiedTab(tab.id);
+        window.setTimeout(
+          () => setCopiedTab((id) => (id === tab.id ? null : id)),
+          1600,
+        );
+      } catch (reason) {
+        if (resultStillCurrent(tab))
+          patchTab(tab.id, {
+            error: `Could not copy result: ${String(reason)}`,
+          });
+      }
+    },
+    [patchTab, resultStillCurrent],
+  );
+
+  const saveTab = useCallback(
+    async (tab: WorkspaceTab) => {
+      if (tab.output === undefined) return;
+      const imageType = ["base64-image", "qr"].includes(tab.toolId)
+        ? /^data:image\/(png|jpeg|gif|webp);base64,/.exec(tab.output)?.[1]
+        : undefined;
+      const isPreview =
+        tab.toolId === "html-preview" || tab.toolId === "markdown-preview";
+      const extension = imageType
+        ? imageTypes[imageType]
+        : isPreview
+          ? "html"
+          : "txt";
+      try {
+        const saved = await invoke<boolean>("save_output", {
+          content: tab.output,
+          filename: `byteunpack-${tab.toolId}.${extension}`,
+          encoding: imageType ? "base64" : "utf8",
+        });
+        if (saved && resultStillCurrent(tab)) setSavedTab(tab.id);
+      } catch (reason) {
+        if (resultStillCurrent(tab))
+          patchTab(tab.id, { error: String(reason) });
+      }
+    },
+    [patchTab, resultStillCurrent],
+  );
+
+  return {
+    nextRunRequest,
+    runSplitTab,
+    copiedTab,
+    setCopiedTab,
+    savedTab,
+    setSavedTab,
+    copyTab,
+    saveTab,
+  };
+}

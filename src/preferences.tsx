@@ -20,6 +20,7 @@ export type Preferences = {
   autoRun: boolean;
   layout: "horizontal" | "vertical" | "single";
   autoUpdate: boolean;
+  restoreWorkspace: boolean;
   shortcuts: ShortcutBindings;
 };
 
@@ -32,6 +33,7 @@ export const defaultPreferences: Preferences = {
   autoRun: true,
   layout: "horizontal",
   autoUpdate: true,
+  restoreWorkspace: true,
   shortcuts: defaultShortcuts,
 };
 
@@ -106,6 +108,10 @@ export function normalizePreferences(value: unknown): Preferences {
         : defaultPreferences.autoRun,
     layout,
     shortcuts: normalizeShortcuts(source.shortcuts),
+    restoreWorkspace:
+      typeof source.restoreWorkspace === "boolean"
+        ? source.restoreWorkspace
+        : defaultPreferences.restoreWorkspace,
     autoUpdate:
       typeof source.autoUpdate === "boolean"
         ? source.autoUpdate
@@ -621,6 +627,19 @@ export function PreferencesWindow() {
                   checked={preferences.autoRun}
                   onChange={(event) =>
                     updatePreferences({ autoRun: event.target.checked })
+                  }
+                />
+              </label>
+              <label className="preferences-row">
+                <span>
+                  <strong>Restore tabs on launch</strong>
+                  <small>Save open tabs and their contents on this device.</small>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={preferences.restoreWorkspace}
+                  onChange={(event) =>
+                    updatePreferences({ restoreWorkspace: event.target.checked })
                   }
                 />
               </label>

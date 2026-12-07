@@ -35,12 +35,14 @@ export function comparisonValue(
   tab: WorkspaceTab | undefined,
   source: Source,
 ): string | undefined {
-  if (!tab) return undefined;
+  if (!tab || tab.unloaded) return undefined;
   return source === "input" ? tab.input : tab.output;
 }
 
 export function TabComparison({
   tabs,
+  loadTab,
+  persistenceError,
   activeId,
   layout,
   theme,
@@ -52,6 +54,8 @@ export function TabComparison({
   diffHint,
 }: {
   tabs: WorkspaceTab[];
+  loadTab: (id: string) => Promise<void>;
+  persistenceError: string;
   activeId: string;
   layout: "horizontal" | "vertical";
   theme: "light" | "dark";
@@ -90,6 +94,11 @@ export function TabComparison({
   );
   const leftTab = tabs.find((tab) => tab.id === resolved?.left.tabId);
   const rightTab = tabs.find((tab) => tab.id === resolved?.right.tabId);
+  useEffect(() => {
+    if (leftTab?.unloaded) void loadTab(leftTab.id).catch(() => {});
+    if (rightTab?.unloaded) void loadTab(rightTab.id).catch(() => {});
+  }, [leftTab?.id, leftTab?.unloaded, rightTab?.id, rightTab?.unloaded, loadTab]);
+
   const leftValue = comparisonValue(leftTab, resolved?.left.source ?? "input");
   const rightValue = comparisonValue(
     rightTab,
@@ -217,7 +226,14 @@ export function TabComparison({
         <div className="editor comparison-editor">
           {value === undefined ? (
             <p className="comparison-empty">
-              No output yet. Run this tab to compare its result.
+              {tab.unloaded ? (
+                <>
+                  {persistenceError || "Loading saved tab…"}
+                  {persistenceError && (
+                    <button onClick={() => void loadTab(tab.id).catch(() => {})}>Retry</button>
+                  )}
+                </>
+              ) : "No output yet. Run this tab to compare its result."}
             </p>
           ) : (
             <CodeMirror

@@ -2,6 +2,7 @@ const { webkit } = require("playwright");
 const { execFile } = require("node:child_process");
 const { readFile, readdir } = require("node:fs/promises");
 const path = require("node:path");
+const { version: currentVersion } = require("../package.json");
 
 const root = path.resolve(__dirname, "..");
 const url = "http://byteunpack.test";
@@ -27,7 +28,7 @@ function runTool({ tool, input, options }) {
   });
 }
 
-async function withApp(test) {
+async function withApp(test, { restoreWorkspace = false, workspaceLayout = null, workspaceTabs = [] } = {}) {
   const dist = path.join(root, "dist");
   const files = [
     "index.html",
@@ -51,7 +52,9 @@ async function withApp(test) {
       clipboard: "",
       calls: [],
       saves: [],
-      update: { current: "0.1.2", latest: null, updateAvailable: false },
+      workspaceLayout,
+      workspaceTabs: new Map(workspaceTabs.map((tab) => [tab.id, tab])),
+      update: { current: currentVersion, latest: null, updateAvailable: false },
     };
     const pageErrors = [];
     context.on("page", (page) =>
@@ -103,6 +106,30 @@ async function withApp(test) {
           case "set_drag_regions":
             return;
           case "set_activation_shortcut":
+            return;
+          case "workspace_load_layout":
+            return bridge.workspaceLayout;
+          case "workspace_load_tab": {
+            if (bridge.readWorkspaceTab) return bridge.readWorkspaceTab(args.id);
+            const tab = bridge.workspaceTabs.get(args.id);
+            const metadata = bridge.workspaceLayout?.tabs.find(({ id }) => id === args.id);
+            return tab && metadata ? { ...tab, ...metadata } : null;
+          }
+          case "workspace_save": {
+            const { layout, tabs } = args.request;
+            if (bridge.saveWorkspace) await bridge.saveWorkspace(args.request);
+            if (layout) {
+              bridge.workspaceLayout = layout;
+              const ids = new Set(layout.tabs.map((tab) => tab.id));
+              for (const id of bridge.workspaceTabs.keys()) {
+                if (!ids.has(id)) bridge.workspaceTabs.delete(id);
+              }
+            }
+            for (const tab of tabs) bridge.workspaceTabs.set(tab.id, tab);
+            return;
+          }
+          case "workspace_persistence_ready":
+          case "workspace_flush_complete":
             return;
           case "installed_font_families":
             return ["Menlo", "Monaco"];
@@ -157,12 +184,12 @@ async function withApp(test) {
         }
       },
     );
-    await context.addInitScript(() => {
+    await context.addInitScript((restoreWorkspace) => {
       if (location.origin !== "http://byteunpack.test") return;
       if (!localStorage.getItem("byteunpack-preferences")) {
         localStorage.setItem(
           "byteunpack-preferences",
-          JSON.stringify({ autoRun: false, autoUpdate: false }),
+          JSON.stringify({ autoRun: false, autoUpdate: false, restoreWorkspace }),
         );
       }
       const callbacks = new Map(),
@@ -181,10 +208,12 @@ async function withApp(test) {
             listeners.set(args.handler, args.event);
           if (cmd === "plugin:event|unlisten") listeners.delete(args.eventId);
           try {
-            return await window.desktopInvoke(cmd, cmd === "download_update" ? {
+            const result = await window.desktopInvoke(cmd, cmd === "download_update" ? {
               ...args,
               onProgress: args.onProgress.toJSON(),
             } : args);
+            if (cmd === "workspace_flush_complete") window.__lastWorkspaceFlush = args.requestId;
+            return result;
           } catch (error) {
             throw error.message;
           }
@@ -204,7 +233,7 @@ async function withApp(test) {
       window.addEventListener("fixture-channel", ({ detail }) =>
         callbacks.get(detail.callbackId)?.(detail)
       );
-    });
+    }, restoreWorkspace);
     const page = await context.newPage();
     await page.goto(url);
     await page.getByRole("tab").first().waitFor();

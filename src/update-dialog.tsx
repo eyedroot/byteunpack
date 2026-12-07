@@ -24,9 +24,11 @@ const descriptions: Record<Stage, string> = {
 export function UpdateDialog({
   update,
   onClose,
+  beforeInstall,
 }: {
   update: UpdateResult;
   onClose: () => void;
+  beforeInstall: () => Promise<void>;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const request = useRef<string | null>(null);
@@ -97,6 +99,7 @@ export function UpdateDialog({
     setError("");
     setStage("installing");
     try {
+      await beforeInstall();
       await invoke("install_update", { requestId: request.current });
       request.current = null;
     } catch (reason) {

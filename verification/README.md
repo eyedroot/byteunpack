@@ -34,3 +34,17 @@ npm run tauri -- signer sign --app-version "$version" "$updater_archive"
 ```
 
 Provide the private key via `TAURI_SIGNING_PRIVATE_KEY_PATH` and its password via `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The configured public key must match. Upload the tarball, its `.sig` file, and `latest.json` alongside the ZIP and checksum. The manifest uses the release version and a `darwin-aarch64` entry with the tarball URL and the contents of the signature file. Attach all assets to the draft before marking the release latest.
+
+## Workspace restore performance
+
+Run the SQLite benchmark in an optimized build and the editor benchmark in WebKit:
+
+```sh
+cargo run --release --locked --manifest-path src-tauri/Cargo.toml --example workspace_benchmark
+npm run build
+node verification/workspace-webkit-benchmark.cjs
+```
+
+The SQLite benchmark uses temporary databases and four tabs per scenario. It measures metadata reads, one-tab reads and writes, and a full-workspace JSON baseline with a warm OS cache. The JSON file writes omit filesystem sync. The WebKit benchmark measures the time until the tab list and the first lines of the input and output editors are visible, using a simulated Tauri bridge and multiline log text. It accepts a list of sizes in MiB as optional arguments.
+
+The [workspace schema](../src-tauri/src/workspace_schema.sql) stores the tab list, split groups and group membership separately from tab contents. The application saves a changed layout and changed bodies in one transaction. The workspace database is local and its text is stored unencrypted. JWT HMAC secret fields are excluded. Turning off tab restoration stops automatic saves and future restoration and retains the existing database.

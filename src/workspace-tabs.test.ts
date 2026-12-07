@@ -2,6 +2,31 @@ import { describe, expect, it } from "vitest";
 import { initialWorkspaceTabs, workspaceTabsReducer } from "./workspace-tabs";
 
 describe("workspace tabs", () => {
+  it("does not replace a saved tab body before loading completes", () => {
+    const initial = initialWorkspaceTabs();
+    const waiting = {
+      ...initial,
+      tabs: [{ ...initial.tabs[0], unloaded: true }],
+    };
+    const switched = workspaceTabsReducer(waiting, {
+      type: "switchTool", id: "tab-1", toolId: "base64", defaultMode: "encode",
+    });
+    const patched = workspaceTabsReducer(switched, {
+      type: "patch", id: "tab-1", patch: { input: "replacement" },
+    });
+    expect(patched.tabs[0].toolId).toBe("json");
+    expect(patched.tabs[0].input).toBe("");
+    const renamed = workspaceTabsReducer(patched, {
+      type: "rename", id: "tab-1", name: "Kept name",
+    });
+    const hydrated = workspaceTabsReducer(renamed, {
+      type: "hydrate",
+      tab: { ...initial.tabs[0], name: "Old name", input: "saved body" },
+    });
+    expect(hydrated.tabs[0]).toMatchObject({
+      name: "Kept name", input: "saved body", unloaded: false,
+    });
+  });
   it("creates a new tab with initial input without changing the original draft", () => {
     let state = initialWorkspaceTabs();
     state = workspaceTabsReducer(state, {

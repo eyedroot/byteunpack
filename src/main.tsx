@@ -7,28 +7,19 @@ import React, {
 } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { UpdateDialog } from "./update-dialog";
-import type { UpdateResult } from "./preferences";
-import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
-import CodeMirror from "@uiw/react-codemirror";
+import { readText } from "@tauri-apps/plugin-clipboard-manager";
 import { findNext, findPrevious, openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
 import {
-  Check,
-  ChevronRight,
-  ClipboardPaste,
-  Copy,
   FileDiff,
   PanelBottom,
   PanelRight,
   PanelLeft,
   Moon,
-  Play,
   Search,
   Settings,
   Sun,
-  X,
 } from "lucide-react";
 import { suggestedTools, tools, type Tool } from "./tools";
 import {
@@ -37,27 +28,25 @@ import {
   useEditorFont,
   paletteForTheme,
   PreferencesWindow,
-  useAutomaticUpdates,
   usePreferences,
   useResolvedTheme,
 } from "./preferences";
-import { editorThemes } from "./editor-theme";
 import { EditorSessions } from "./editor-session";
-import { DiffReview } from "./diff-review";
-import { diffLineDecorations, parseDiffLines } from "./inline-diff";
-import { WorkspaceEditor } from "./workspace-editor";
 import { CommandPalette } from "./command-palette";
 import { RecentTabs, useRecentTabs } from "./recent-tabs";
 import { ToolIcon } from "./tool-icon";
-import { editorSearchKeys, focusedWorkspaceEditor } from "./editor-search";
-import { editorLanguage } from "./editor-language";
+import { Workbench, type PaneView } from "./workbench";
+import { AutoRunTab } from "./auto-run-tab";
+import { useUpdateOffer } from "./use-update-offer";
+import { useToolResults } from "./use-tool-results";
+import { focusedWorkspaceEditor } from "./editor-search";
 import {
   displayShortcut,
   findShortcutAction,
   shortcutDefinitions,
   type ShortcutAction,
 } from "./shortcuts";
-import { secondaryInput, ToolOptions, type Parameters } from "./tool-options";
+import type { Parameters } from "./tool-options";
 import { SplitEditors } from "./split-editors";
 import { TabComparison } from "./tab-comparison";
 import {
@@ -66,92 +55,11 @@ import {
   type WorkspaceTab,
 } from "./workspace-tabs";
 import { version } from "../package.json";
-import {
-  Button,
-  IconButton,
-  SegmentedControl,
-} from "./design-system/components";
+import { Button, IconButton } from "./design-system/components";
 import "./styles.css";
 
 const isMac = /Mac/i.test(navigator.platform);
-type PaneView = "input" | "output" | "both";
 
-const maxAutoRunCharacters = 100_000;
-const textEditorExtensions = [EditorView.lineWrapping, editorSearchKeys];
-const outputAccessibility = EditorView.contentAttributes.of({
-  "aria-label": "Output",
-  tabindex: "0",
-});
-const textOutputExtensions = [...textEditorExtensions, outputAccessibility];
-const outputEditorSetup = {
-  lineNumbers: true,
-  foldGutter: false,
-  searchKeymap: false,
-  highlightActiveLine: false,
-  highlightActiveLineGutter: false,
-};
-const emptyOutputEditorSetup = { ...outputEditorSetup, lineNumbers: false };
-
-const imageTypes: Record<string, string> = {
-  png: "png",
-  jpeg: "jpg",
-  gif: "gif",
-  webp: "webp",
-};
-const previewHeader = `<!doctype html><meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-  <style>body{font:16px/1.6 system-ui;margin:20px;overflow-wrap:anywhere}img{max-width:100%}
-  pre{overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #999;padding:.3rem}</style>`;
-
-function AutoRunTab({
-  tab,
-  enabled,
-  run,
-}: {
-  tab: WorkspaceTab;
-  enabled: boolean;
-  run: (id: string) => Promise<boolean>;
-}) {
-  useEffect(() => {
-    if (
-      !enabled ||
-      tab.manualRunRequired ||
-      (!tab.modified && tab.output !== undefined) ||
-      tab.error
-    )
-      return;
-    const generating =
-      ["random", "lorem"].includes(tab.toolId) ||
-      (tab.toolId === "ids" && tab.mode !== "decode");
-    const missingOption =
-      (tab.toolId === "regex" && !tab.parameters.pattern) ||
-      (tab.toolId === "json" && tab.mode === "path" && !tab.parameters.path) ||
-      (tab.toolId === "jwt" && tab.mode !== "inspect" && !tab.parameters.key);
-    if (
-      generating ||
-      missingOption ||
-      (!tab.input && (tab.toolId !== "diff" || !tab.secondary)) ||
-      tab.input.length + tab.secondary.length > maxAutoRunCharacters
-    )
-      return;
-    const timer = window.setTimeout(() => void run(tab.id), 300);
-    return () => window.clearTimeout(timer);
-  }, [
-    tab.id,
-    tab.toolId,
-    tab.mode,
-    tab.input,
-    tab.secondary,
-    tab.parameters,
-    tab.output,
-    tab.modified,
-    tab.manualRunRequired,
-    tab.error,
-    enabled,
-    run,
-  ]);
-  return null;
-}
 
 function App() {
   useEffect(() => {
@@ -167,6 +75,11 @@ function App() {
     return () => document.removeEventListener("contextmenu", onContext);
   }, []);
   const {
+    ready: workspaceReady,
+    persistenceError,
+    retryRestore,
+    loadTab,
+    flushWorkspace,
     tabs,
     activeTab,
     addTab,
@@ -211,12 +124,6 @@ function App() {
   }, [editorSessions, tabs]);
   const currentGroups = useRef(groups);
   currentGroups.current = groups;
-  const runRequests = useRef(new Map<string, number>());
-  const nextRunRequest = useCallback((id: string) => {
-    const request = (runRequests.current.get(id) ?? 0) + 1;
-    runRequests.current.set(id, request);
-    return request;
-  }, []);
 
   useEffect(() => {
     const onDrag = (event: Event) =>
@@ -225,58 +132,9 @@ function App() {
     return () => window.removeEventListener("workspace-tab-drag", onDrag);
   }, []);
 
-  const runSplitTab = useCallback(
-    async (id: string) => {
-      const tab = currentTabs.current.find((item) => item.id === id);
-      if (!tab) return false;
-      const request = nextRunRequest(id);
-      const stillCurrent = () => {
-        const latest = currentTabs.current.find((item) => item.id === id);
-        return (
-          latest &&
-          latest.input === tab.input &&
-          latest.toolId === tab.toolId &&
-          latest.mode === tab.mode &&
-          latest.parameters === tab.parameters &&
-          latest.secondary === tab.secondary &&
-          runRequests.current.get(id) === request
-        );
-      };
-      try {
-        const output = await invoke<string>("run_tool", {
-          tool: tab.toolId,
-          input: tab.input,
-          options: {
-            mode: tab.mode,
-            secondary: secondaryInput(
-              tab.toolId,
-              tab.mode,
-              tab.parameters,
-              tab.secondary,
-            ),
-          },
-        });
-        if (!stillCurrent()) return false;
-        patchTab(id, {
-          output,
-          outputMode: tab.mode,
-          modified: false,
-          manualRunRequired: false,
-          error: "",
-        });
-        return true;
-      } catch (reason) {
-        if (stillCurrent())
-          patchTab(id, { error: String(reason) });
-        return false;
-      }
-    },
-    [nextRunRequest, patchTab],
-  );
   const [paneRatios, setPaneRatios] = useState<Record<string, number>>({});
   const [groupViews, setGroupViews] = useState<Record<string, PaneView>>({});
   const [visiblePane, setVisiblePane] = useState<"input" | "output">("input");
-  const [savedTab, setSavedTab] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<{
     tabId: string;
     toolIds: string[];
@@ -284,7 +142,6 @@ function App() {
   const [palette, setPalette] = useState(false);
   const [recentTabsOpen, setRecentTabsOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [copiedTab, setCopiedTab] = useState<string | null>(null);
   useEffect(() => {
     if (!isMac) return;
     let frame = 0;
@@ -371,31 +228,7 @@ function App() {
   const editorFont = useEditorFont(preferences.fontFamily);
   const theme = useResolvedTheme(preferences.theme);
   const activePalette = paletteForTheme(preferences, theme);
-  const automaticUpdate = useAutomaticUpdates(preferences.autoUpdate);
-  const [update, setUpdate] = useState<UpdateResult | null>(null);
-  const [updateOpen, setUpdateOpen] = useState(false);
-  useEffect(() => {
-    if (automaticUpdate === undefined) return;
-    setUpdate(automaticUpdate);
-    setUpdateOpen(automaticUpdate !== null);
-  }, [automaticUpdate]);
-  useEffect(() => {
-    let active = true;
-    const unlisten = listen<UpdateResult>("update-checked", ({ payload }) => {
-      if (!active) return;
-      if (payload.updateAvailable) {
-        setUpdate(payload);
-        setUpdateOpen(true);
-      } else {
-        setUpdate(null);
-        setUpdateOpen(false);
-      }
-    });
-    return () => {
-      active = false;
-      void unlisten.then((dispose) => dispose()).catch(() => {});
-    };
-  }, []);
+  const { update, updateOpen, setUpdateOpen } = useUpdateOffer(preferences.autoUpdate);
   const { autoRun, layout } = preferences;
   const filePicker = useRef<HTMLInputElement>(null);
   const renameButton = useRef<HTMLButtonElement>(null);
@@ -445,6 +278,11 @@ function App() {
       ),
     [query],
   );
+  const {
+    nextRunRequest, runSplitTab, copiedTab, setCopiedTab,
+    savedTab, setSavedTab, copyTab, saveTab,
+  } = useToolResults(currentTabs, patchTab);
+
   const editTab = useCallback(
     (
       id: string,
@@ -576,65 +414,12 @@ function App() {
     [beginInputRequest, editTab, patchTab, revealPane],
   );
 
-  const resultStillCurrent = useCallback((tab: WorkspaceTab) => {
-    const latest = currentTabs.current.find((item) => item.id === tab.id);
-    return latest?.toolId === tab.toolId && latest.output === tab.output;
-  }, []);
-
-  const copyTab = useCallback(
-    async (tab: WorkspaceTab) => {
-      if (tab.output === undefined) return;
-      try {
-        await writeText(tab.output);
-        if (!resultStillCurrent(tab)) return;
-        setCopiedTab(tab.id);
-        window.setTimeout(
-          () => setCopiedTab((id) => (id === tab.id ? null : id)),
-          1600,
-        );
-      } catch (reason) {
-        if (resultStillCurrent(tab))
-          patchTab(tab.id, {
-            error: `Could not copy result: ${String(reason)}`,
-          });
-      }
-    },
-    [patchTab, resultStillCurrent],
-  );
-
   const openSettings = useCallback(() => {
     void invoke("open_settings").catch((reason) =>
       patchTab(activeId, { error: String(reason) }),
     );
   }, [activeId, patchTab]);
 
-  const saveTab = useCallback(
-    async (tab: WorkspaceTab) => {
-      if (tab.output === undefined) return;
-      const imageType = ["base64-image", "qr"].includes(tab.toolId)
-        ? /^data:image\/(png|jpeg|gif|webp);base64,/.exec(tab.output)?.[1]
-        : undefined;
-      const isPreview =
-        tab.toolId === "html-preview" || tab.toolId === "markdown-preview";
-      const extension = imageType
-        ? imageTypes[imageType]
-        : isPreview
-          ? "html"
-          : "txt";
-      try {
-        const saved = await invoke<boolean>("save_output", {
-          content: tab.output,
-          filename: `byteunpack-${tab.toolId}.${extension}`,
-          encoding: imageType ? "base64" : "utf8",
-        });
-        if (saved && resultStillCurrent(tab)) setSavedTab(tab.id);
-      } catch (reason) {
-        if (resultStillCurrent(tab))
-          patchTab(tab.id, { error: String(reason) });
-      }
-    },
-    [patchTab, resultStillCurrent],
-  );
   const save = useCallback(() => saveTab(activeTab), [activeTab, saveTab]);
 
   const changeLayout = useCallback(
@@ -709,7 +494,7 @@ function App() {
     runTool: !comparisonVisible
       ? () => void runManually(activeId, activeGroupId)
       : undefined,
-    pasteInput: !comparisonVisible
+    pasteInput: !comparisonVisible && !activeTab.unloaded
       ? () => void pasteTab(activeId, activeGroupId)
       : undefined,
     copyOutput:
@@ -718,7 +503,7 @@ function App() {
         : undefined,
     saveOutput:
       !comparisonVisible && hasActiveOutput ? () => void save() : undefined,
-    openFile: !comparisonVisible
+    openFile: !comparisonVisible && !activeTab.unloaded
       ? () => filePicker.current?.click()
       : undefined,
     singlePane: () => changeLayout("single"),
@@ -844,27 +629,6 @@ function App() {
     }
   }
 
-  function moveSplit(
-    event: React.PointerEvent<HTMLDivElement>,
-    groupId: string,
-    direction: "horizontal" | "vertical",
-  ) {
-    if (
-      !event.currentTarget.hasPointerCapture(event.pointerId) ||
-      !event.currentTarget.parentElement
-    )
-      return;
-    const bounds = event.currentTarget.parentElement.getBoundingClientRect();
-    const position =
-      direction === "vertical"
-        ? (event.clientY - bounds.top) / bounds.height
-        : (event.clientX - bounds.left) / bounds.width;
-    setPaneRatios((ratios) => ({
-      ...ratios,
-      [groupId]: Math.max(20, Math.min(80, position * 100)),
-    }));
-  }
-
   const commandQuery = query.trim().toLowerCase();
   const commands = shortcutDefinitions
     .filter(
@@ -879,440 +643,20 @@ function App() {
       action: actions[id]!,
     }));
 
-  function renderWorkbench(tab: WorkspaceTab, groupId: string) {
-    const splitWorkspace = groups.length > 1;
-    const groupView =
-      groupViews[groupId] ?? (tab.toolId === "diff" ? "both" : "input");
-    const paneLayout = splitWorkspace
-      ? groupView === "both"
-        ? layout === "single"
-          ? "horizontal"
-          : layout
-        : "single"
-      : layout;
-    const activePane = splitWorkspace ? groupView : visiblePane;
-    const paneChoices: { value: PaneView; label: string }[] = [
-      { value: "input", label: tab.toolId === "diff" ? "Original" : "Input" },
-      { value: "output", label: tab.toolId === "diff" ? "Changed" : "Output" },
-    ];
-    if (splitWorkspace) paneChoices.push({ value: "both", label: "Both" });
-    const split = paneRatios[groupId] ?? 50;
-    const {
-      id: activeId,
-      toolId: selectedId,
-      mode,
-      input,
-      secondary,
-      parameters,
-      error,
-    } = tab;
-    const hasOutput = tab.output !== undefined;
-    const modified = tab.modified === true;
-    const largeInputPending =
-      (modified || !hasOutput) &&
-      input.length + secondary.length > maxAutoRunCharacters;
-    const output = tab.output ?? "";
-    const diffLines =
-      selectedId === "diff" && hasOutput ? parseDiffLines(output) : null;
-    const selected = tools.find((tool) => tool.id === selectedId)!;
-    const generating =
-      ["random", "lorem"].includes(selected.id) ||
-      (selected.id === "ids" && mode !== "decode");
-    const isPreview =
-      selected.id === "html-preview" || selected.id === "markdown-preview";
-    const imageType = ["base64-image", "qr"].includes(selected.id)
-      ? /^data:image\/(png|jpeg|gif|webp);base64,/.exec(output)?.[1]
-      : undefined;
-    const language = [...editorLanguage(selectedId, mode, "input"), ...textEditorExtensions];
-    const inputSessionKey = `${groupId}/${activeId}/${selectedId}/input`;
-    const changedSessionKey = `${groupId}/${activeId}/${selectedId}/changed`;
-    const applyInput = (value: string) => editTab(activeId, { input: value });
-    const changeMode = (value: string) =>
-      editTab(
-        activeId,
-        selectedId === "jwt"
-          ? { mode: value, parameters: {} }
-          : { mode: value },
-      );
-    const run = () => runManually(activeId, groupId);
-    const paste = () => pasteTab(activeId, groupId);
-    const copy = () => copyTab(tab);
-    const save = () => saveTab(tab);
-    const saved = savedTab === activeId;
-    const copied = copiedTab === activeId;
-    const useSuggestion = (tool: Tool, preferredMode?: string) => {
-      const destination =
-        tool.id === selectedId ? undefined : tab.drafts?.[tool.id];
-      const nextMode =
-        preferredMode ?? destination?.mode ?? tool.modes[0].value;
-      setSuggestions(null);
-      if (destination?.input || destination?.secondary) {
-        addTab(tool.id, nextMode, groupId, input);
-        revealPane(activeId, groupId, "input");
-        return;
-      }
-      if (tool.id !== selectedId) switchTool(activeId, tool.id, nextMode);
-      editTab(activeId, { input, mode: nextMode });
-      revealPane(activeId, groupId, "input");
-    };
+
+  if (!workspaceReady) {
     return (
-      <section className="workbench">
-        <header className="workbench-heading">
-          <div className="heading-line">
-            <div className="tool-icon">
-              <ToolIcon toolId={selected.id} />
-            </div>
-            <div className="tool-title">
-              <h1>{selected.name}</h1>
-              {!splitWorkspace && <p>{selected.description}</p>}
-            </div>
-          </div>
-          <div className="run-actions">
-            {modified && (
-              <span
-                className="run-status"
-                role="status"
-                title={
-                  hasOutput ? "Showing the previous output" : "Changes are ready to run"
-                }
-              >
-                Modified
-              </span>
-            )}
-            <Button
-              variant="primary"
-              className="run-button"
-              onClick={() => void run()}
-            >
-              <Play size={13} fill="currentColor" />
-              {generating ? "Generate" : "Run"}
-              {hint("runTool") && <kbd>{hint("runTool")}</kbd>}
+      <main className="workspace-storage-status">
+        <p role="status">{persistenceError || "Restoring workspace…"}</p>
+        {persistenceError && (
+          <div className="workspace-storage-actions">
+            <Button variant="primary" onClick={() => retryRestore()}>Retry</Button>
+            <Button variant="outlined" onClick={() => retryRestore(true)}>
+              Continue without restoring
             </Button>
           </div>
-        </header>
-        <div className="toolbar">
-          {selected.modes.length > 5 ? (
-            <select
-              className="mode-select"
-              aria-label="Operation"
-              value={mode}
-              onChange={(event) => changeMode(event.target.value)}
-            >
-              {selected.modes.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <SegmentedControl
-              label="Operation"
-              className="modes"
-              value={mode}
-              options={selected.modes}
-              onChange={changeMode}
-            />
-          )}
-          {!splitWorkspace && (
-            <select
-              className="mode-select layout-select"
-              aria-label="Editor layout"
-              value={layout}
-              onChange={(event) =>
-                changeLayout(event.target.value as typeof layout)
-              }
-            >
-              <option value="horizontal">Side by side</option>
-              <option value="vertical">Stacked</option>
-              <option value="single">Single pane</option>
-            </select>
-          )}
-          {(splitWorkspace || layout === "single") && (
-            <SegmentedControl
-              className="single-pane-tabs"
-              label="Visible pane"
-              value={activePane}
-              options={paneChoices}
-              onChange={(view) => {
-                if (splitWorkspace) {
-                  setGroupViews((views) => ({ ...views, [groupId]: view }));
-                } else if (view !== "both") {
-                  setVisiblePane(view);
-                }
-              }}
-            />
-          )}
-        </div>
-        <ToolOptions
-          tool={selectedId}
-          mode={mode}
-          values={parameters}
-          update={(key, value) => {
-            editTab(activeId, { parameters: { ...parameters, [key]: value } });
-          }}
-        />
-        {suggestions?.tabId === activeId && (
-          <div className="suggestions">
-            <span>Looks like</span>
-            {suggestions.toolIds.map((id) => (
-              <button
-                key={id}
-                onClick={() =>
-                  useSuggestion(
-                    tools.find((tool) => tool.id === id)!,
-                    ["base64", "base64-image", "qr"].includes(id)
-                      ? "decode"
-                      : undefined,
-                  )
-                }
-              >
-                {tools.find((tool) => tool.id === id)?.name}
-                <ChevronRight size={12} />
-              </button>
-            ))}
-            <button
-              className="suggest-close"
-              aria-label="Dismiss suggestions"
-              onClick={() => setSuggestions(null)}
-            >
-              <X size={14} />
-            </button>
-          </div>
         )}
-        <div
-          className={`panes layout-${paneLayout}`}
-          data-visible={activePane}
-          style={
-            {
-              "--split-first": `${split}fr`,
-              "--split-second": `${100 - split}fr`,
-            } as React.CSSProperties
-          }
-        >
-          <div className="pane input-pane">
-            <div className="pane-title">
-              <div>{selected.id === "diff" ? "Original" : "Input"}</div>
-              <div className="pane-actions">
-                <Button
-                  onClick={(event) =>
-                    event.currentTarget
-                      .closest(".workspace-group")
-                      ?.querySelector<HTMLInputElement>('input[type="file"]')
-                      ?.click()
-                  }
-                  title={
-                    hint("openFile")
-                      ? `Open file (${hint("openFile")})`
-                      : "Open file"
-                  }
-                >
-                  Open file
-                </Button>
-                <Button onClick={() => void paste()}>
-                  <ClipboardPaste size={14} /> Paste
-                </Button>
-                <IconButton
-                  className="clear-input"
-                  onClick={() => {
-                    editTab(activeId, { input: "" });
-                    setSuggestions(null);
-                  }}
-                  aria-label="Clear input"
-                >
-                  <X />
-                </IconButton>
-              </div>
-            </div>
-            <div className="editor">
-              <WorkspaceEditor
-                key={inputSessionKey}
-                sessionKey={inputSessionKey}
-                sessions={editorSessions}
-                value={input}
-                height="100%"
-                theme={editorThemes[theme]}
-                extensions={[
-                  ...language,
-                  ...(diffLines && !modified
-                    ? diffLineDecorations(diffLines.original, "removed")
-                    : []),
-                  EditorView.contentAttributes.of({
-                    "aria-label":
-                      selected.id === "diff" ? "Original input" : "Input",
-                  }),
-                ]}
-                onChange={applyInput}
-                placeholder={selected.placeholder}
-                basicSetup={{
-                  foldGutter: false,
-                  searchKeymap: false,
-                  highlightActiveLine: false,
-                  highlightActiveLineGutter: false,
-                }}
-              />
-            </div>
-            <div className="pane-bottom">
-              {input.length.toLocaleString()} characters
-            </div>
-          </div>
-          {paneLayout !== "single" && (
-            <div
-              className="split-handle"
-              role="separator"
-              tabIndex={0}
-              aria-label="Resize editor panes"
-              aria-orientation={
-                paneLayout === "vertical" ? "horizontal" : "vertical"
-              }
-              aria-valuemin={20}
-              aria-valuemax={80}
-              aria-valuenow={Math.round(split)}
-              onPointerDown={(event) => {
-                event.currentTarget.setPointerCapture(event.pointerId);
-                moveSplit(event, groupId, paneLayout);
-              }}
-              onPointerMove={(event) => moveSplit(event, groupId, paneLayout)}
-              onKeyDown={(event) => {
-                const direction =
-                  paneLayout === "vertical"
-                    ? ["ArrowUp", "ArrowDown"]
-                    : ["ArrowLeft", "ArrowRight"];
-                const index = direction.indexOf(event.key);
-                if (index < 0) return;
-                event.preventDefault();
-                setPaneRatios((ratios) => ({
-                  ...ratios,
-                  [groupId]: Math.max(
-                    20,
-                    Math.min(
-                      80,
-                      (ratios[groupId] ?? 50) + (index === 0 ? -5 : 5),
-                    ),
-                  ),
-                }));
-              }}
-            />
-          )}
-          <div
-            className="pane output-pane"
-            data-empty={!hasOutput && selected.id !== "diff"}
-          >
-            <div className="pane-title">
-              <div>{selected.id === "diff" ? "Changed" : "Output"}</div>
-              <div className="pane-actions">
-                {selected.id === "diff" ? (
-                  <Button onClick={() => editTab(activeId, { secondary: "" })}>
-                    <X size={14} /> Clear
-                  </Button>
-                ) : (
-                  <>
-                    {hasOutput && (
-                      <Button onClick={() => void save()}>
-                        {saved ? "Saved" : "Save"}
-                      </Button>
-                    )}
-                    <Button onClick={() => void copy()} disabled={!hasOutput}>
-                      {copied ? <Check size={14} /> : <Copy size={14} />}{" "}
-                      {copied ? "Copied" : "Copy"}
-                    </Button>
-                  </>
-                )}
-              </div>
-            </div>
-            <div className="editor">
-              {selected.id === "diff" ? (
-                <WorkspaceEditor
-                  key={changedSessionKey}
-                  sessionKey={changedSessionKey}
-                  sessions={editorSessions}
-                  value={secondary}
-                  height="100%"
-                  theme={editorThemes[theme]}
-                  extensions={[
-                    ...language,
-                    ...(diffLines && !modified
-                      ? diffLineDecorations(diffLines.changed, "added")
-                      : []),
-                    EditorView.contentAttributes.of({
-                      "aria-label": "Changed input",
-                    }),
-                  ]}
-                  onChange={(value) => {
-                    editTab(activeId, { secondary: value });
-                  }}
-                  placeholder="Paste changed text"
-                  basicSetup={{
-                    foldGutter: false,
-                    searchKeymap: false,
-                    highlightActiveLine: false,
-                    highlightActiveLineGutter: false,
-                  }}
-                />
-              ) : isPreview && hasOutput ? (
-                <iframe
-                  className="tool-preview"
-                  title={selected.name}
-                  sandbox=""
-                  srcDoc={previewHeader + output}
-                />
-              ) : imageType ? (
-                <div className="image-result">
-                  <img src={output} alt={selected.name + " result"} />
-                </div>
-              ) : (
-                <CodeMirror
-                  key={`output-${activeId}-${selectedId}`}
-                  value={output}
-                  height="100%"
-                  theme={editorThemes[theme]}
-                  extensions={
-                    [...editorLanguage(selectedId, tab.outputMode ?? mode, "output"), ...textOutputExtensions]
-                  }
-                  editable={false}
-                  readOnly
-                  placeholder={
-                    hasOutput
-                      ? ""
-                      : "Output appears here after you run the tool"
-                  }
-                  basicSetup={
-                    hasOutput ? outputEditorSetup : emptyOutputEditorSetup
-                  }
-                />
-              )}
-            </div>
-            <div className="pane-bottom">
-              {selected.id === "diff"
-                ? `${secondary.length.toLocaleString()} characters`
-                : hasOutput
-                  ? `${output.length.toLocaleString()} characters`
-                  : "No result"}
-            </div>
-          </div>
-        </div>
-        {diffLines && (
-          <DiffReview
-            lines={diffLines}
-            patch={output}
-            canJump={!modified}
-            onCopy={() => void copy()}
-          />
-        )}
-        {error && (
-          <div className="error" role="alert">
-            {error}
-          </div>
-        )}
-        {(copied || saved || largeInputPending) && (
-          <div className="workbench-footer" role="status">
-            {copied
-              ? "Output copied"
-              : saved
-                ? "Output saved"
-                : "Large input. Press Run to process."}
-          </div>
-        )}
-      </section>
+      </main>
     );
   }
 
@@ -1580,8 +924,15 @@ function App() {
                       </span>
                     </div>
                   )}
-                  {comparisonVisible && group.id === activeGroupId ? (
+                  {tab.unloaded ? (
+                    <div className="workspace-storage-status">
+                      <p role="status">{persistenceError || "Loading saved tab…"}</p>
+                      {persistenceError && <Button variant="outlined" onClick={() => void loadTab(tab.id).catch(() => {})}>Retry</Button>}
+                    </div>
+                  ) : comparisonVisible && group.id === activeGroupId ? (
                     <TabComparison
+                      loadTab={loadTab}
+                      persistenceError={persistenceError}
                       tabs={tabs}
                       activeId={activeId}
                       theme={theme}
@@ -1594,7 +945,17 @@ function App() {
                       diffHint={hint("toggleDiff")}
                     />
                   ) : (
-                    renderWorkbench(tab, group.id)
+                    <Workbench
+                      tab={tab}
+                      groupId={group.id}
+                      context={{
+                        groups, groupViews, layout, visiblePane, paneRatios, editTab,
+                        runManually, pasteTab, copyTab, saveTab, savedTab, copiedTab,
+                        setSuggestions, addTab, revealPane, switchTool, hint,
+                        setGroupViews, setVisiblePane, changeLayout, suggestions,
+                        editorSessions, theme, setPaneRatios,
+                      }}
+                    />
                   )}
                 </main>
               </section>
@@ -1610,7 +971,13 @@ function App() {
           ByteUnpack {update.latest} is available
         </button>
       )}
-      {update && updateOpen && <UpdateDialog update={update} onClose={() => setUpdateOpen(false)} />}
+      {persistenceError && (
+        <div className="workspace-storage-status workspace-storage-alert" role="alert">
+          Workspace storage: {persistenceError}
+          <Button variant="outlined" onClick={() => void flushWorkspace().catch(() => {})}>Retry saving</Button>
+        </div>
+      )}
+      {update && updateOpen && <UpdateDialog update={update} beforeInstall={flushWorkspace} onClose={() => setUpdateOpen(false)} />}
       {recentTabsOpen && (
         <RecentTabs
           entries={recentTabs}

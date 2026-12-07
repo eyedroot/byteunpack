@@ -1,6 +1,8 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { withApp } = require("./ui-harness.cjs");
+const { version: currentVersion } = require("../package.json");
+const nextVersion = currentVersion.replace(/\d+$/, (patch) => String(Number(patch) + 1));
 
 async function drag(page, source, target, xFraction, yFraction) {
   const from = await source.boundingBox();
@@ -20,6 +22,106 @@ async function replaceInput(group, value) {
   await group.getByRole("button", { name: "Clear input" }).click();
   await group.locator(".input-pane [contenteditable=true]").fill(value);
 }
+
+test("Color paints the converted swatch and still copies the JSON result", async () => {
+  await withApp(async ({ page, bridge }) => {
+    await page.getByRole("button", { name: "Color", exact: true }).click();
+    const input = page.getByRole("textbox", { name: "Input", exact: true });
+    await input.fill("#7a8b6c");
+    await page.locator(".run-button").click();
+    const swatch = page.getByRole("img", { name: "Color preview #7A8B6C" });
+    await swatch.waitFor();
+    assert.equal(
+      await swatch.locator(".color-preview-fill").evaluate((fill) => getComputedStyle(fill).backgroundColor),
+      "rgb(122, 139, 108)",
+    );
+    await page.locator(".output-pane").getByRole("button", { name: "Copy", exact: true }).click();
+    assert.equal(JSON.parse(bridge.clipboard).hex, "#7A8B6C");
+    await input.fill("rgb(122 139 108 / 0.5)");
+    await page.locator(".run-button").click();
+    const translucent = page.getByRole("img", { name: "Color preview #7A8B6C80" });
+    await translucent.waitFor();
+    assert.match(
+      await translucent.locator(".color-preview-fill").evaluate((fill) => getComputedStyle(fill).backgroundColor),
+      /^rgba\(122, 139, 108, 0\.5/,
+    );
+  });
+});
+
+test("workspace restores only visible tabs and flushes the last edit before quit", async () => {
+  await withApp(async ({ page, bridge }) => {
+    const tabLoads = () => bridge.calls
+      .filter(({ command }) => command === "workspace_load_tab")
+      .map(({ args }) => args.id);
+    const group = page.locator("[data-workspace-group]").first();
+    const first = group.getByRole("tab", { name: "Tab 1", exact: true });
+    const input = group.getByRole("textbox", { name: "Input", exact: true });
+    await input.fill('{"first":1}');
+    await group.locator(".run-button").click();
+    await group.locator(".output-pane .cm-content").filter({ hasText: '"first": 1' }).waitFor();
+    await group.getByRole("button", { name: "New tab", exact: true }).click();
+    await input.fill('{"second":2}');
+    await group.getByRole("tab", { name: "Tab 2", exact: true }).dblclick();
+    await group.getByRole("textbox", { name: "Tab name" }).fill("Second");
+    await group.getByRole("textbox", { name: "Tab name" }).press("Enter");
+    const second = group.getByRole("tab", { name: "Second", exact: true });
+    const flush = async (requestId) => {
+      await page.evaluate((payload) => window.dispatchEvent(new CustomEvent("fixture-event", {
+        detail: { event: "workspace-flush-request", payload },
+      })), requestId);
+      await page.waitForFunction((id) => window.__lastWorkspaceFlush === id, requestId);
+    };
+    await flush(31);
+    assert.ok(bridge.calls.some(({ command, args }) =>
+      command === "workspace_flush_complete" && args.requestId === 31 && args.error === null));
+    assert.equal(bridge.workspaceTabs.get("tab-2").input, '{"second":2}');
+
+    await page.reload();
+    await second.waitFor();
+    await input.waitFor();
+    assert.equal(await input.innerText(), '{"second":2}');
+    assert.deepEqual(tabLoads(), ["tab-2"]);
+    await first.click();
+    await group.locator(".output-pane .cm-content").filter({ hasText: '"first": 1' }).waitFor();
+    assert.deepEqual(tabLoads(), ["tab-2", "tab-1"]);
+
+    await page.getByRole("button", { name: "Compare tabs", exact: true }).click();
+    const comparison = page.getByRole("region", { name: "Compare tabs" });
+    await comparison.waitFor();
+    assert.deepEqual(tabLoads(), ["tab-2", "tab-1"]);
+  }, { restoreWorkspace: true });
+});
+
+test("split workspace restores both visible tabs and loads comparison targets on demand", async () => {
+  const tabs = ["visible-1", "visible-2", "hidden"].map((id) => ({
+    id, name: id, toolId: "json", mode: "format",
+    input: JSON.stringify({ id }), secondary: "", parameters: {},
+  }));
+  const workspaceLayout = {
+    groups: [
+      { id: "group-1", tabIds: ["visible-1", "hidden"], activeId: "visible-1" },
+      { id: "group-2", tabIds: ["visible-2"], activeId: "visible-2" },
+    ],
+    tabs: tabs.map(({ id, name, toolId, mode }) => ({ id, name, toolId, mode })),
+    activeId: "visible-2", activeGroupId: "group-2", splitDirection: "horizontal", nextNumber: 4,
+  };
+  await withApp(async ({ page, bridge }) => {
+    const loaded = () => bridge.calls.filter(({ command }) => command === "workspace_load_tab")
+      .map(({ args }) => args.id);
+    const groups = page.locator("[data-workspace-group]");
+    for (const [index, tab] of tabs.slice(0, 2).entries()) {
+      const input = groups.nth(index).locator(".input-pane .cm-content");
+      await input.filter({ hasText: tab.id }).waitFor();
+    }
+    assert.deepEqual(loaded().sort(), ["visible-1", "visible-2"]);
+    await page.getByRole("button", { name: "Compare tabs", exact: true }).click();
+    const comparison = page.getByRole("region", { name: "Compare tabs" });
+    await comparison.getByLabel("Left tab").selectOption("hidden");
+    await comparison.locator(".comparison-pane").first().locator(".cm-content")
+      .filter({ hasText: '"hidden"' }).waitFor();
+    assert.deepEqual(loaded().sort(), ["hidden", "visible-1", "visible-2"]);
+  }, { restoreWorkspace: true, workspaceLayout, workspaceTabs: tabs });
+});
 
 test("default tabs keep their width and the tab strip scrolls only horizontally", async () => {
   await withApp(async ({ page }) => {
@@ -551,8 +653,8 @@ test("automatic updates check at startup, and Settings can reopen the same offer
       exact: true,
     });
     bridge.update = {
-      current: "0.1.2",
-      latest: "0.1.3",
+      current: currentVersion,
+      latest: nextVersion,
       updateAvailable: true,
       releaseUrl: "https://github.com/eyedroot/byteunpack/releases",
     };
@@ -573,8 +675,8 @@ test("automatic updates check at startup, and Settings can reopen the same offer
       .getByText(/Could not check for updates: .*Offline/)
       .waitFor();
     bridge.update = {
-      current: "0.1.2",
-      latest: "0.1.3",
+      current: currentVersion,
+      latest: nextVersion,
       updateAvailable: true,
       releaseUrl: "https://github.com/eyedroot/byteunpack/releases",
     };
@@ -584,9 +686,9 @@ test("automatic updates check at startup, and Settings can reopen the same offer
     assert.ok(bridge.calls.some((call) => call.command === "show_main_window"));
     assert.equal(checks(), 4);
     await dialog.getByRole("button", { name: "Later" }).click();
-    const offerButton = page.getByRole("button", { name: "ByteUnpack 0.1.3 is available" });
+    const offerButton = page.getByRole("button", { name: `ByteUnpack ${nextVersion} is available` });
     await offerButton.waitFor();
-    bridge.update = { current: "0.1.2", latest: "0.1.2", updateAvailable: false };
+    bridge.update = { current: currentVersion, latest: currentVersion, updateAvailable: false };
     await toggle.check();
     await offerButton.waitFor({ state: "hidden" });
     assert.equal(checks(), 5);
@@ -596,8 +698,8 @@ test("automatic updates check at startup, and Settings can reopen the same offer
 test("signed updates show progress, cancel and retry, then install on explicit confirmation", async () => {
   await withApp(async ({ page, context, url, bridge }) => {
     bridge.update = {
-      current: "0.1.2",
-      latest: "v0.1.3",
+      current: currentVersion,
+      latest: `v${nextVersion}`,
       updateAvailable: true,
       canInstall: true,
       notes: "A sample update",
@@ -625,7 +727,7 @@ test("signed updates show progress, cancel and retry, then install on explicit c
       bridge.calls.find((call) => call.command === "cancel_update").args.requestId,
       firstDownload.args.requestId,
     );
-    await page.getByRole("button", { name: "ByteUnpack v0.1.3 is available" }).click();
+    await page.getByRole("button", { name: `ByteUnpack v${nextVersion} is available` }).click();
     bridge.downloadUpdate = async () => { throw Error("Signature verification failed"); };
     await download.click();
     await dialog.getByRole("alert").filter({ hasText: "Signature verification failed" }).waitFor();
@@ -690,6 +792,14 @@ test("system appearance uses the shared palettes and aligns editor and toolbar c
       await page
         .locator(`html[data-theme="${colorScheme}"][data-palette="${palette}"]`)
         .waitFor();
+      await page.waitForFunction(() => {
+        const editor = document.querySelector(".input-pane .cm-editor");
+        const line = editor?.querySelector(".cm-line");
+        const gutter = [...(editor?.querySelectorAll(".cm-lineNumbers .cm-gutterElement") ?? [])]
+          .find((element) => getComputedStyle(element).visibility === "visible");
+        return line && gutter &&
+          Math.abs(line.getBoundingClientRect().top - gutter.getBoundingClientRect().top) <= 1;
+      });
       const metrics = await page.evaluate(() => {
         const toolbar = document
           .querySelector(".titlebar")
