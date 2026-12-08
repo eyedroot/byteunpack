@@ -5,13 +5,14 @@ import type { UpdateResult } from "./preferences";
 import "./update-dialog.css";
 
 type Progress = { downloaded: number; total: number | null };
-type Stage = "available" | "downloading" | "ready" | "installing";
+type Stage = "available" | "downloading" | "ready" | "installing" | "installed";
 
 const titles: Record<Stage, string> = {
   available: "ByteUnpack update available",
   downloading: "Downloading ByteUnpack",
   ready: "Ready to install",
   installing: "Installing update",
+  installed: "Update installed",
 };
 
 const descriptions: Record<Stage, string> = {
@@ -19,6 +20,7 @@ const descriptions: Record<Stage, string> = {
   downloading: "You can cancel before installation.",
   ready: "Save any tab content you want to keep before restarting.",
   installing: "ByteUnpack will restart when installation finishes.",
+  installed: "Quit and reopen ByteUnpack to finish the update.",
 };
 
 export function UpdateDialog({
@@ -100,8 +102,9 @@ export function UpdateDialog({
     setStage("installing");
     try {
       await beforeInstall();
-      await invoke("install_update", { requestId: request.current });
+      const restarting = await invoke<boolean>("install_update", { requestId: request.current });
       request.current = null;
+      if (restarting === false) setStage("installed");
     } catch (reason) {
       setError(String(reason));
       setStage("ready");
@@ -154,7 +157,7 @@ export function UpdateDialog({
       <footer>
         {stage !== "installing" && (
           <Button variant="outlined" disabled={canceling} onClick={() => void cancel()}>
-            {stage === "downloading" ? "Cancel" : "Later"}
+            {stage === "downloading" ? "Cancel" : stage === "installed" ? "Close" : "Later"}
           </Button>
         )}
         {stage === "available" && (

@@ -127,7 +127,7 @@ pub(super) async fn install_update(
     window: WebviewWindow,
     app: AppHandle,
     request_id: String,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     ensure_main(&window)?;
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<UpdateState>();
@@ -145,6 +145,21 @@ pub(super) async fn install_update(
                 }
             }
         };
+        #[cfg(target_os = "macos")]
+        let relaunch = match crate::relaunch::app_bundle(&app)
+            .and_then(|bundle| crate::relaunch::Relaunch::prepare(&bundle))
+        {
+            Ok(relaunch) => relaunch,
+            Err(error) => {
+                let mut operation = state.0.lock().map_err(|error| error.to_string())?;
+                *operation = Some(Operation::Ready {
+                    request_id,
+                    update,
+                    bytes,
+                });
+                return Err(format!("Could not prepare app restart: {error}"));
+            }
+        };
         if let Err(error) = update.install(&bytes) {
             let mut operation = state.0.lock().map_err(|error| error.to_string())?;
             *operation = Some(Operation::Ready {
@@ -154,8 +169,18 @@ pub(super) async fn install_update(
             });
             return Err(format!("Could not install the update: {error}"));
         }
+        #[cfg(target_os = "macos")]
+        {
+            if let Err(error) = relaunch.arm() {
+                eprintln!("Update installed, but could not launch the restart helper: {error}");
+                return Ok(false);
+            }
+            crate::workspace_ipc::approve_exit(&app);
+            app.exit(0);
+        }
+        #[cfg(not(target_os = "macos"))]
         app.request_restart();
-        Ok(())
+        Ok(true)
     })
     .await
     .map_err(|error| error.to_string())?

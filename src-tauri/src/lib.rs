@@ -1,5 +1,7 @@
 mod drag;
 mod fonts;
+#[cfg(target_os = "macos")]
+mod relaunch;
 mod release;
 mod shortcuts;
 mod tool_commands;

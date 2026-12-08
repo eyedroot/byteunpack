@@ -122,6 +122,16 @@ pub(super) fn install_quit_menu(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
+pub(super) fn approve_exit(app: &AppHandle) {
+    let state = app.state::<WorkspaceExit>();
+    let mut state = state
+        .0
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    state.approved = true;
+}
+
 #[tauri::command]
 pub(super) fn workspace_persistence_ready(window: WebviewWindow) -> Result<(), String> {
     ensure_main(&window)?;

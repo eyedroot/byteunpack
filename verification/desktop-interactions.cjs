@@ -736,12 +736,18 @@ test("signed updates show progress, cancel and retry, then install on explicit c
     const install = dialog.getByRole("button", { name: "Install and Restart" });
     await install.waitFor();
     assert.equal(bridge.calls.filter((call) => call.command === "install_update").length, 0);
+    let finishInstall;
+    bridge.installUpdate = () => new Promise((resolve) => { finishInstall = resolve; });
     await install.click();
     await dialog.getByRole("heading", { name: "Installing update" }).waitFor();
     const lastDownload = bridge.calls.filter((call) => call.command === "download_update").at(-1);
     const installed = bridge.calls.find((call) => call.command === "install_update");
     assert.equal(installed.args.requestId, lastDownload.args.requestId);
     assert.notEqual(installed.args.requestId, firstDownload.args.requestId);
+    finishInstall(false);
+    await dialog.getByRole("heading", { name: "Update installed" }).waitFor();
+    await dialog.getByText("Quit and reopen ByteUnpack to finish the update.").waitFor();
+    assert.equal(await install.count(), 0);
   });
 });
 
