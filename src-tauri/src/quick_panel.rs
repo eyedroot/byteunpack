@@ -4,7 +4,9 @@ use std::sync::{
 };
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, WebviewWindow};
+#[cfg(not(target_os = "macos"))]
+use tauri::PhysicalPosition;
+use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 pub(super) const LABEL: &str = "quick-panel";
 const ROUTE: &str = "index.html#quick-panel";
@@ -49,13 +51,20 @@ fn show(app: &AppHandle, input: Option<String>) -> Result<(), String> {
             .emit(INPUT_CHANGED, ())
             .map_err(|error| error.to_string())?;
     }
+    #[cfg(target_os = "macos")]
+    return crate::quick_panel_macos::show(&window);
+    #[cfg(not(target_os = "macos"))]
     if !window.is_visible().unwrap_or(false) {
         place_at_pointer_monitor(app, &window);
     }
-    window.show().map_err(|error| error.to_string())?;
-    window.set_focus().map_err(|error| error.to_string())
+    #[cfg(not(target_os = "macos"))]
+    {
+        window.show().map_err(|error| error.to_string())?;
+        window.set_focus().map_err(|error| error.to_string())
+    }
 }
 
+#[cfg(not(target_os = "macos"))]
 fn place_at_pointer_monitor(app: &AppHandle, window: &WebviewWindow) {
     let monitor = app
         .cursor_position()
@@ -72,8 +81,13 @@ fn place_at_pointer_monitor(app: &AppHandle, window: &WebviewWindow) {
 }
 
 pub(super) fn show_from_menu(app: &AppHandle) {
-    if let Err(error) = show(app, None) {
-        eprintln!("Could not open Quick Panel: {error}");
+    let owner = app.clone();
+    if let Err(error) = app.run_on_main_thread(move || {
+        if let Err(error) = show(&owner, None) {
+            eprintln!("Could not open Quick Panel: {error}");
+        }
+    }) {
+        eprintln!("Could not schedule Quick Panel: {error}");
     }
 }
 
@@ -83,9 +97,7 @@ pub(super) fn show_with_input(app: &AppHandle, input: String) {
     let on_main = app.clone();
     let scheduled = app.run_on_main_thread(move || {
         let state = on_main.state::<QuickPanelState>();
-        let already_focused = on_main
-            .get_webview_window(LABEL)
-            .is_some_and(|window| window.is_focused().unwrap_or(false));
+        let already_focused = crate::quick_panel_macos::is_focused();
         if state.listening.load(Ordering::Relaxed) && !already_focused {
             if let Err(error) = show(&on_main, Some(input)) {
                 eprintln!("Could not show copied text in Quick Panel: {error}");
@@ -107,6 +119,9 @@ fn ensure_window(window: &WebviewWindow, label: &str) -> Result<(), String> {
 
 #[tauri::command]
 pub(super) async fn open_quick_panel(app: AppHandle) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    return with_main_thread(app, |app| show(app, None)).await;
+    #[cfg(not(target_os = "macos"))]
     show(&app, None)
 }
 
@@ -119,8 +134,14 @@ pub(super) fn take_quick_panel_input(window: WebviewWindow) -> Result<Option<Str
 }
 
 #[tauri::command]
-pub(super) fn hide_quick_panel(window: WebviewWindow) -> Result<(), String> {
+pub(super) async fn hide_quick_panel(window: WebviewWindow) -> Result<(), String> {
     ensure_window(&window, LABEL)?;
+    #[cfg(target_os = "macos")]
+    return with_main_thread(window.app_handle().clone(), |_| {
+        crate::quick_panel_macos::hide()
+    })
+    .await;
+    #[cfg(not(target_os = "macos"))]
     window.hide().map_err(|error| error.to_string())
 }
 
@@ -177,10 +198,10 @@ fn unsupported_shortcut_status() -> ShortcutStatus {
 }
 
 #[cfg(target_os = "macos")]
-async fn with_main_thread(
+async fn with_main_thread<T: Send + 'static>(
     app: AppHandle,
-    operation: impl FnOnce(&AppHandle) -> Result<ShortcutStatus, String> + Send + 'static,
-) -> Result<ShortcutStatus, String> {
+    operation: impl FnOnce(&AppHandle) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
     let (send, receive) = tokio::sync::oneshot::channel();
     let owner = app.clone();
     app.run_on_main_thread(move || {

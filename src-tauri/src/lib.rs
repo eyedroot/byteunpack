@@ -1,8 +1,13 @@
 mod drag;
 mod fonts;
+mod input_monitoring_settings;
 #[cfg(target_os = "macos")]
 mod quick_copy;
 mod quick_panel;
+#[cfg(target_os = "macos")]
+mod quick_panel_macos;
+#[cfg(target_os = "macos")]
+mod quick_panel_position;
 #[cfg(target_os = "macos")]
 mod relaunch;
 mod release;
@@ -146,6 +151,7 @@ pub fn run() {
             quick_panel::hide_quick_panel,
             quick_panel::quick_panel_shortcut_status,
             quick_panel::set_quick_panel_shortcut,
+            input_monitoring_settings::open_input_monitoring_settings,
             updater::download_update,
             updater::cancel_update,
             updater::install_update,

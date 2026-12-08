@@ -152,6 +152,8 @@ async function withApp(test, {
           }
           case "hide_quick_panel":
             return;
+          case "open_input_monitoring_settings":
+            return;
           case "quick_panel_shortcut_status":
             return bridge.quickPanelShortcut;
           case "set_quick_panel_shortcut":

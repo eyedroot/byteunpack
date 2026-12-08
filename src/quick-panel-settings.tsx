@@ -75,8 +75,11 @@ export function QuickPanelSettings() {
           {status.enabled && !status.permitted && (
             <div className="preferences-row">
               <span><small>The shortcut starts after permission is granted.</small></span>
-              <button type="button" disabled={pending} onClick={() => void changeShortcut(true)}>
-                Request permission
+              <button type="button" disabled={pending} onClick={() => {
+                setError("");
+                void invoke("open_input_monitoring_settings").catch((reason) => setError(String(reason)));
+              }}>
+                Open System Settings
               </button>
             </div>
           )}
