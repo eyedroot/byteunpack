@@ -1,9 +1,10 @@
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState, type KeyboardEvent, type Ref } from "react";
-import { Pencil, Plus, X } from "lucide-react";
+import { FileDiff, Pencil, Plus, X } from "lucide-react";
 import { ToolIcon } from "./tool-icon";
 import { formatConversionToolIds, tools } from "./tools";
 import type { WorkspaceTab, SplitDirection } from "./workspace-state";
+import { comparisonToolId } from "./workspace-state";
 import "./workspace-tabs.css";
 
 export { initialWorkspaceTabs, workspaceTabsReducer } from "./workspace-state";
@@ -372,7 +373,7 @@ export function WorkspaceTabBar({
                 onDoubleClick={() => beginRename(tab)}
                 onKeyDown={(event) => navigateTabs(event, index)}
               >
-                <ToolIcon toolId={tab.toolId} />
+                {tab.toolId === comparisonToolId ? <FileDiff size={16} aria-hidden="true" /> : <ToolIcon toolId={tab.toolId} />}
                 <span className="workspace-tab-label">{workspaceTabLabel(tab)}</span>
               </button>
             )}
@@ -490,7 +491,7 @@ export function WorkspaceTabBar({
               >
                 Rename
               </button>
-              {!otherGroupId && (
+              {!otherGroupId && tab.toolId !== comparisonToolId && (
                 <button
                   role="menuitem"
                   onClick={() => {
@@ -503,7 +504,7 @@ export function WorkspaceTabBar({
                   Split Right
                 </button>
               )}
-              {groupId && onSplit && !otherGroupId && (
+              {groupId && onSplit && !otherGroupId && tab.toolId !== comparisonToolId && (
                 <button
                   role="menuitem"
                   onClick={() => {

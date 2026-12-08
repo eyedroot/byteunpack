@@ -16,9 +16,9 @@ describe("clipboard suggestions", () => {
 });
 
 describe("tool catalog", () => {
-  it("has 49 unique entries with at least one operation each", () => {
-    expect(new Set(tools.map((tool) => tool.id)).size).toBe(49);
-    expect(tools).toHaveLength(49);
+  it("has 50 unique entries with at least one operation each", () => {
+    expect(new Set(tools.map((tool) => tool.id)).size).toBe(50);
+    expect(tools).toHaveLength(50);
     expect(tools.every((tool) => tool.modes.length > 0)).toBe(true);
   });
 

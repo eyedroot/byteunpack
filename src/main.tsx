@@ -40,6 +40,7 @@ import { Workbench, type PaneView } from "./workbench";
 import { AutoRunTab } from "./auto-run-tab";
 import { useUpdateOffer } from "./use-update-offer";
 import { useToolResults } from "./use-tool-results";
+import { useWorkspaceFiles } from "./use-workspace-files";
 import { focusedWorkspaceEditor } from "./editor-search";
 import {
   displayShortcut,
@@ -50,6 +51,7 @@ import {
 import type { Parameters } from "./tool-options";
 import { SplitEditors } from "./split-editors";
 import { TabComparison } from "./tab-comparison";
+import { comparisonToolId } from "./workspace-state";
 import {
   useWorkspaceTabs,
   WorkspaceTabBar,
@@ -109,8 +111,9 @@ function App() {
   } = activeTab;
   const hasActiveOutput = activeTab.output !== undefined;
   const recentTabs = useRecentTabs(tabs, groups, activeId, activeGroupId);
-  const [comparing, setComparing] = useState(false);
-  const comparisonVisible = comparing && tabs.length > 1;
+  const comparisonVisible = selectedId === comparisonToolId;
+  const sourceTabs = tabs.filter((tab) => tab.toolId !== comparisonToolId);
+  const [comparisonLayout, setComparisonLayout] = useState<"horizontal" | "vertical">("horizontal");
   const [dropTarget, setDropTarget] = useState<{
     groupId?: string;
     sourceGroupId?: string;
@@ -269,7 +272,6 @@ function App() {
     },
     [],
   );
-  const selected = tools.find((tool) => tool.id === selectedId)!;
   const filtered = useMemo(
     () =>
       tools.filter((tool) =>
@@ -281,7 +283,7 @@ function App() {
   );
   const {
     nextRunRequest, runSplitTab, copiedTab, setCopiedTab, phpStatus, cancelPhp,
-    rustStatus, rustVersions, cancelRust,
+    rustStatus, rustVersions, cancelRust, nodeBusy,
     savedTab, setSavedTab, copyTab, saveTab,
   } = useToolResults(currentTabs, patchTab);
 
@@ -308,7 +310,6 @@ function App() {
   );
 
   const resetWorkspaceView = useCallback(() => {
-    setComparing(false);
     setVisiblePane("input");
     setSavedTab(null);
     setCopiedTab(null);
@@ -317,10 +318,19 @@ function App() {
     setQuery("");
   }, []);
 
+  const { fileError, dismissFileError } = useWorkspaceFiles(workspaceReady, (files) => {
+    resetWorkspaceView();
+    revealPane(activeId, activeGroupId, "input");
+    for (const { toolId, mode, input, name, parameters } of files) {
+      addTab(toolId, mode, activeGroupId, input, { name, parameters });
+    }
+  });
+
   const newWorkspaceTab = useCallback(() => {
     resetWorkspaceView();
     revealPane(activeId, activeGroupId, "input");
-    addTab(selectedId, selectedId === "rust-runner" ? "stable" : mode);
+    const toolId = comparisonVisible ? "json" : selectedId;
+    addTab(toolId, comparisonVisible ? "format" : toolId === "rust-runner" ? "stable" : mode);
   }, [
     activeGroupId,
     activeId,
@@ -329,11 +339,12 @@ function App() {
     revealPane,
     selectedId,
     mode,
+    comparisonVisible,
   ]);
 
   const switchWorkspaceTab = useCallback(
     (id: string) => {
-      if (id === activeId && !comparisonVisible) return;
+      if (id === activeId) return;
       resetWorkspaceView();
       selectTab(id);
     },
@@ -344,7 +355,6 @@ function App() {
     (id: string) => {
       if (groups.length === 1 && tabs.length === 1) return;
       if (activeId === id) resetWorkspaceView();
-      if (tabs.length === 2) setComparing(false);
       cancelRust(id);
       closeTab(id);
     },
@@ -352,11 +362,17 @@ function App() {
   );
 
   const showComparison = useCallback(() => {
-    if (tabs.length < 2) return;
-    setComparing(true);
+    if (sourceTabs.length < 2) return;
+    const existing = tabs.find((tab) => tab.toolId === comparisonToolId);
+    if (existing) {
+      const group = groups.find((item) => item.tabIds.includes(existing.id));
+      if (group) selectTab(existing.id, group.id);
+    } else {
+      addTab(comparisonToolId, "", activeGroupId, "", { parameters: { comparisonActiveId: activeId } });
+    }
     setPalette(false);
     setQuery("");
-  }, [tabs.length]);
+  }, [sourceTabs.length, tabs, groups, selectTab, addTab, activeGroupId, activeId]);
 
   const choose = useCallback(
     (tool: Tool, preferredMode?: string) => {
@@ -365,10 +381,13 @@ function App() {
         cancelRust(activeId);
         nextRunRequest(activeId);
       }
-      switchTool(activeId, tool.id, preferredMode ?? tool.modes[0].value);
+      if (comparisonVisible) {
+        addTab(tool.id, preferredMode ?? tool.modes[0].value, activeGroupId);
+      } else {
+        switchTool(activeId, tool.id, preferredMode ?? tool.modes[0].value);
+      }
       setCopiedTab(null);
       setSavedTab(null);
-      setComparing(false);
       setVisiblePane("input");
       if (tool.id === "diff") {
         setGroupViews((views) => ({ ...views, [activeGroupId]: "both" }));
@@ -380,7 +399,7 @@ function App() {
       setSidebar(false);
       setSuggestions(null);
     },
-    [activeGroupId, activeId, cancelRust, invalidateInputRequest, nextRunRequest, revealPane, selectedId, switchTool],
+    [activeGroupId, activeId, addTab, cancelRust, comparisonVisible, invalidateInputRequest, nextRunRequest, revealPane, selectedId, switchTool],
   );
 
   const runManually = useCallback(
@@ -433,7 +452,6 @@ function App() {
 
   const changeLayout = useCallback(
     (value: typeof layout) => {
-      if (value === "single") setComparing(false);
       updatePreferences({ layout: value });
       if (groups.length > 1 && !comparisonVisible) {
         setGroupViews((views) => ({
@@ -519,7 +537,7 @@ function App() {
     splitHorizontal: () => changeLayout("horizontal"),
     splitVertical: () => changeLayout("vertical"),
     compareTabs:
-      !comparisonVisible && tabs.length > 1 ? showComparison : undefined,
+      sourceTabs.length > 1 ? showComparison : undefined,
     swapComparison: comparisonVisible
       ? () => swapButton.current?.click()
       : undefined,
@@ -532,8 +550,8 @@ function App() {
       updatePreferences({ fontSize: preferences.fontSize - 1 }),
     resetFont: () =>
       updatePreferences({ fontSize: defaultPreferences.fontSize }),
-    splitGroupRight: () => splitTab(activeId, activeGroupId, "horizontal"),
-    splitGroupDown: () => splitTab(activeId, activeGroupId, "vertical"),
+    splitGroupRight: !comparisonVisible ? () => splitTab(activeId, activeGroupId, "horizontal") : undefined,
+    splitGroupDown: !comparisonVisible ? () => splitTab(activeId, activeGroupId, "vertical") : undefined,
     focusOtherGroup:
       groups.length > 1
         ? () => {
@@ -734,9 +752,9 @@ function App() {
           <Button
             className="compare-tabs-button"
             aria-label="Compare tabs"
-            disabled={tabs.length < 2}
+            disabled={sourceTabs.length < 2}
             title={
-              tabs.length < 2 ? "Open another tab to compare" : "Compare tabs"
+              sourceTabs.length < 2 ? "Open another tab to compare" : "Compare tabs"
             }
             onClick={showComparison}
           >
@@ -831,6 +849,7 @@ function App() {
             const groupTabs = group.tabIds
               .map((id) => tabs.find((item) => item.id === id))
               .filter((item): item is WorkspaceTab => Boolean(item));
+            const comparisonTab = groupTabs.find((item) => item.toolId === comparisonToolId);
             return (
               <section
                 className={`workspace-group ${group.id === activeGroupId ? "is-active" : ""}`}
@@ -847,8 +866,7 @@ function App() {
                 <AutoRunTab
                   tab={tab}
                   enabled={
-                    autoRun &&
-                    !(comparisonVisible && group.id === activeGroupId)
+                    autoRun && tab.toolId !== comparisonToolId
                   }
                   run={runSplitTab}
                 />
@@ -876,16 +894,14 @@ function App() {
                   tabs={groupTabs}
                   activeId={group.activeId}
                   onAdd={() => {
-                    setComparing(false);
                     revealPane(tab.id, group.id, "input");
-                    addTab(tab.toolId, tab.toolId === "rust-runner" ? "stable" : tab.mode, group.id);
+                    const toolId = tab.toolId === comparisonToolId ? "json" : tab.toolId;
+                    addTab(toolId, toolId === "json" && tab.toolId === comparisonToolId ? "format" : toolId === "rust-runner" ? "stable" : tab.mode, group.id);
                   }}
                   onSelect={(id) => {
-                    setComparing(false);
                     selectTab(id, group.id);
                   }}
                   onClose={(id) => {
-                    setComparing(false);
                     cancelRust(id);
                     closeTab(id, group.id);
                   }}
@@ -894,7 +910,7 @@ function App() {
                   otherGroupId={groups.find((item) => item.id !== group.id)?.id}
                   onUnsplit={unsplitGroup}
                   onSplit={(id, source, direction, move) => {
-                    setComparing(false);
+                    if (id === comparisonTab?.id && !move) return;
                     splitTab(id, source, direction, move);
                   }}
                   onRename={renameTab}
@@ -932,26 +948,36 @@ function App() {
                       </span>
                     </div>
                   )}
-                  {tab.unloaded ? (
+                  {comparisonTab && sourceTabs.length > 0 && (
+                    <div style={{ display: tab.id === comparisonTab.id ? "contents" : "none" }}>
+                      <TabComparison
+                        loadTab={loadTab}
+                        persistenceError={persistenceError}
+                        tabs={sourceTabs}
+                        activeId={String(comparisonTab.parameters.comparisonActiveId ?? sourceTabs[sourceTabs.length - 1].id)}
+                        theme={theme}
+                        layout={comparisonLayout}
+                        onExit={() => closeTab(comparisonTab.id, group.id)}
+                        onLayoutChange={setComparisonLayout}
+                        swapButtonRef={group.id === activeGroupId ? swapButton : undefined}
+                        diffButtonRef={group.id === activeGroupId ? diffButton : undefined}
+                        swapHint={hint("swapComparison")}
+                        diffHint={hint("toggleDiff")}
+                      />
+                    </div>
+                  )}
+                  {tab.toolId === comparisonToolId ? (
+                    sourceTabs.length === 0 && (
+                      <div className="workspace-storage-status">
+                        <p>Open a tab to compare its contents.</p>
+                        <Button variant="outlined" onClick={() => addTab("json", "format", group.id)}>New tab</Button>
+                      </div>
+                    )
+                  ) : tab.unloaded ? (
                     <div className="workspace-storage-status">
                       <p role="status">{persistenceError || "Loading saved tab…"}</p>
                       {persistenceError && <Button variant="outlined" onClick={() => void loadTab(tab.id).catch(() => {})}>Retry</Button>}
                     </div>
-                  ) : comparisonVisible && group.id === activeGroupId ? (
-                    <TabComparison
-                      loadTab={loadTab}
-                      persistenceError={persistenceError}
-                      tabs={tabs}
-                      activeId={activeId}
-                      theme={theme}
-                      layout={layout === "vertical" ? "vertical" : "horizontal"}
-                      onExit={() => setComparing(false)}
-                      onLayoutChange={changeLayout}
-                      swapButtonRef={swapButton}
-                      diffButtonRef={diffButton}
-                      swapHint={hint("swapComparison")}
-                      diffHint={hint("toggleDiff")}
-                    />
                   ) : (
                     <Workbench
                       tab={tab}
@@ -959,7 +985,7 @@ function App() {
                       context={{
                         groups, groupViews, layout, visiblePane, paneRatios, editTab,
                         runManually, pasteTab, copyTab, saveTab, savedTab, copiedTab, phpStatus, cancelPhp,
-                        rustStatus, rustVersions, cancelRust,
+                        rustStatus, rustVersions, cancelRust, nodeBusy,
                         setSuggestions, addTab, revealPane, switchTool, hint,
                         setGroupViews, setVisiblePane, changeLayout, suggestions,
                         editorSessions, theme, setPaneRatios,
@@ -984,6 +1010,12 @@ function App() {
         <div className="workspace-storage-status workspace-storage-alert" role="alert">
           Workspace storage: {persistenceError}
           <Button variant="outlined" onClick={() => void flushWorkspace().catch(() => {})}>Retry saving</Button>
+        </div>
+      )}
+      {fileError && (
+        <div className="workspace-storage-status workspace-storage-alert" role="alert">
+          Could not open {fileError}
+          <Button variant="outlined" onClick={dismissFileError}>Dismiss</Button>
         </div>
       )}
       {update && updateOpen && <UpdateDialog update={update} beforeInstall={flushWorkspace} onClose={() => setUpdateOpen(false)} />}

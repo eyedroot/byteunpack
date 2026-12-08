@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
@@ -19,6 +19,13 @@ const editorSetup = {
   highlightActiveLineGutter: false,
 };
 
+const minPaneShare = 30;
+const maxPaneShare = 100 - minPaneShare;
+
+function clampPaneShare(value: number) {
+  return Math.min(maxPaneShare, Math.max(minPaneShare, value));
+}
+
 export function QuickPanel() {
   const { preferences } = usePreferences();
   const theme = useResolvedTheme(preferences.theme);
@@ -28,6 +35,8 @@ export function QuickPanel() {
   const [output, setOutput] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [inputPaneShare, setInputPaneShare] = useState(50);
+  const panes = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView | null>(null);
   const generation = useRef(0);
   const copiedTimer = useRef<number | undefined>(undefined);
@@ -160,6 +169,14 @@ export function QuickPanel() {
     }
   }
 
+  function moveDivider(event: PointerEvent<HTMLDivElement>) {
+    if (!panes.current || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const bounds = panes.current.getBoundingClientRect();
+    const dividerWidth = event.currentTarget.getBoundingClientRect().width;
+    const inputWidth = event.clientX - bounds.left - dividerWidth / 2;
+    setInputPaneShare(clampPaneShare(100 * inputWidth / (bounds.width - dividerWidth)));
+  }
+
   return (
     <main
       className="quick-panel"
@@ -206,7 +223,14 @@ export function QuickPanel() {
           <Play /> Run
         </Button>
       </div>
-      <div className="quick-editors">
+      <div
+        ref={panes}
+        className="quick-editors"
+        style={{
+          "--quick-input-share": `${inputPaneShare}fr`,
+          "--quick-output-share": `${100 - inputPaneShare}fr`,
+        } as CSSProperties}
+      >
         <section className="quick-pane quick-input-pane" aria-label="Input">
           <div className="quick-pane-title">
             <strong>Input</strong>
@@ -224,6 +248,26 @@ export function QuickPanel() {
             basicSetup={editorSetup}
           />
         </section>
+        <div
+          className="split-handle quick-divider"
+          role="separator"
+          tabIndex={0}
+          aria-label="Resize Quick Panel panes"
+          aria-orientation="vertical"
+          aria-valuemin={minPaneShare}
+          aria-valuemax={maxPaneShare}
+          aria-valuenow={Math.round(inputPaneShare)}
+          onPointerDown={(event) => {
+            if (event.button === 0) event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onPointerMove={moveDivider}
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            event.preventDefault();
+            const step = event.key === "ArrowLeft" ? -5 : 5;
+            setInputPaneShare((share) => clampPaneShare(share + step));
+          }}
+        />
         <section className="quick-pane quick-output-pane" aria-label="Output">
           <div className="quick-pane-title">
             <strong>Output</strong>

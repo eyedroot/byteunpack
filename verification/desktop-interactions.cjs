@@ -1,5 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const { execFile } = require("node:child_process");
 const { withApp } = require("./ui-harness.cjs");
 const { version: currentVersion } = require("../package.json");
 const nextVersion = currentVersion.replace(/\d+$/, (patch) => String(Number(patch) + 1));
@@ -22,6 +23,82 @@ async function replaceInput(group, value) {
   await group.getByRole("button", { name: "Clear input" }).click();
   await group.locator(".input-pane [contenteditable=true]").fill(value);
 }
+
+test("native file opens restore first, preserve drafts, and select a new tool tab per file", async () => {
+  const text = (name, input) => ({ name, input, kind: "text", error: null });
+  const savedTab = {
+    id: "tab-1", name: "My draft", toolId: "json", mode: "format", input: '{"draft":true}',
+    secondary: "", parameters: {}, error: "",
+  };
+  await withApp(async ({ page, bridge }) => {
+    const tab = (name) => page.getByRole("tab", { name, exact: true });
+    await page.getByRole("checkbox", { name: "Auto run" }).check();
+    await page.locator(".output-pane .cm-content").filter({ hasText: '"fromFile": true' }).waitFor();
+    assert.equal(await tab("settings.json").getAttribute("aria-selected"), "true");
+
+    bridge.workspaceFiles.push(
+      text("scores.ts", "const scores: number[] = [2, 3];\nconsole.log(scores[0] + scores[1]);"),
+      text("label.tsx", "const title: string = 'Widget';"),
+      { name: "archive.zip", input: null, kind: null, error: "Unsupported file format" },
+      text("query.sql", "select 1"),
+      text("table.tsv", "name\tvalue\nexample\t7"),
+    );
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("fixture-event", {
+      detail: { event: "workspace-files" },
+    })));
+    await tab("CSV to JSON · table.tsv").waitFor();
+    assert.deepEqual(await page.getByRole("tab").allTextContents(), [
+      "My draft", "settings.json", "scores.ts", "label.tsx", "query.sql", "CSV to JSON · table.tsv",
+    ]);
+    const output = page.locator(".output-pane .cm-content");
+    await output.filter({ hasText: '"value": "7"' }).waitFor();
+    await page.getByRole("alert").filter({ hasText: "archive.zip" }).waitFor();
+    await page.getByRole("button", { name: "Dismiss" }).click();
+
+    await tab("label.tsx").click();
+    await page.getByRole("heading", { name: "Node Runner", exact: true }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "TSX", exact: true }).getAttribute("aria-pressed"), "true");
+    assert.equal(bridge.calls.filter(({ command }) => command === "node_runner_run").length, 0);
+    await tab("My draft").click();
+    assert.equal(await page.getByRole("textbox", { name: "Input", exact: true }).innerText(), savedTab.input);
+  }, {
+    restoreWorkspace: true,
+    workspaceLayout: {
+      tabs: [savedTab], groups: [{ id: "group-1", tabIds: ["tab-1"], activeId: "tab-1" }],
+      activeGroupId: "group-1", activeId: "tab-1", splitDirection: null, nextNumber: 2,
+    },
+    workspaceTabs: [savedTab],
+    workspaceFiles: [text("settings.json", '{"fromFile":true}')],
+  });
+});
+
+test("Node Runner transpiles TypeScript and JSX on Run and marks syntax errors", async () => {
+  await withApp(async ({ page, bridge }) => {
+    bridge.nodeRunnerRun = ({ source }) => new Promise((resolve) => {
+      const node = execFile(process.execPath, ["--input-type=module", "--enable-source-maps", "-"],
+        { timeout: 4000 }, (error, stdout, stderr) => resolve({ success: !error, stdout, stderr }));
+      node.stdin.end(source);
+    });
+    await page.getByRole("button", { name: "Node Runner", exact: true }).click();
+    const run = page.locator(".run-button");
+    const input = page.getByRole("textbox", { name: "Input", exact: true });
+    const output = page.locator(".output-pane .cm-content");
+    await run.click();
+    await output.filter({ hasText: "Sum: 28" }).waitFor({ timeout: 15_000 });
+
+    for (const mode of ["TSX", "JSX"]) {
+      await page.getByRole("button", { name: mode, exact: true }).click();
+      await input.fill(`/** @jsx element */\nconst element = (_tag, _props, value) => value;\nconst label${mode === "TSX" ? ": string" : ""} = "${mode} output";\nconsole.log(<label>{label}</label>);`);
+      await run.click();
+      await output.filter({ hasText: `${mode} output` }).waitFor();
+    }
+
+    await input.fill("const invalid = ;");
+    await run.click();
+    await page.locator(".input-pane .cm-lint-marker-error").waitFor();
+    assert.equal(bridge.calls.filter(({ command }) => command === "node_runner_run").length, 3);
+  });
+});
 
 test("Quick Panel routes captured text through auto detection and lets the user choose a tool", async () => {
   await withApp(async ({ context, url, bridge }) => {
@@ -50,6 +127,46 @@ test("Quick Panel routes captured text through auto detection and lets the user 
     assert.equal(await input.innerText(), "aGVsbG8=");
     await panel.keyboard.press("Escape");
     assert.ok(bridge.calls.some(({ command }) => command === "hide_quick_panel"));
+  });
+});
+
+test("Quick Panel resizes side-by-side editors and stacks them in narrow windows", async () => {
+  await withApp(async ({ context, url }) => {
+    const panel = await context.newPage();
+    await panel.emulateMedia({ colorScheme: "light" });
+    await panel.setViewportSize({ width: 680, height: 480 });
+    await panel.goto(url + "/#quick-panel");
+    const divider = panel.getByRole("separator", { name: "Resize Quick Panel panes" });
+    const input = panel.getByRole("region", { name: "Input", exact: true });
+    const output = panel.getByRole("region", { name: "Output", exact: true });
+    await divider.waitFor();
+    const initialInput = await input.boundingBox();
+    const initialOutput = await output.boundingBox();
+    assert.ok(Math.abs(initialInput.width - initialOutput.width) < 1);
+    await drag(panel, divider, output, 0.8, 0.5);
+    assert.equal(await divider.getAttribute("aria-valuenow"), "70");
+    assert.ok((await input.boundingBox()).width > initialInput.width);
+    assert.ok((await output.boundingBox()).width < initialOutput.width);
+
+    await divider.press("ArrowLeft");
+    assert.equal(await divider.getAttribute("aria-valuenow"), "65");
+    await drag(panel, divider, input, 0.2, 0.5);
+    assert.equal(await divider.getAttribute("aria-valuenow"), "30");
+    assert.ok((await input.boundingBox()).width < initialInput.width);
+
+    await panel.setViewportSize({ width: 500, height: 480 });
+    await divider.waitFor({ state: "hidden" });
+    const stackedInput = await input.boundingBox();
+    const stackedOutput = await output.boundingBox();
+    assert.equal(stackedInput.width, stackedOutput.width);
+    assert.ok(stackedOutput.y > stackedInput.y + stackedInput.height);
+
+    await panel.setViewportSize({ width: 680, height: 480 });
+    await panel.emulateMedia({ colorScheme: "dark" });
+    await panel.locator('html[data-theme="dark"]').waitFor({ state: "attached" });
+    await divider.press("ArrowRight");
+    assert.equal(await divider.getAttribute("aria-valuenow"), "35");
+    assert.equal(await divider.evaluate((handle) => handle.matches(":focus-visible")), true);
   });
 });
 
@@ -347,6 +464,10 @@ test("context menu group actions and comparison show selected tab input and diff
     await page.getByRole("button", { name: "Compare tabs" }).click();
     const comparison = page.getByRole("region", { name: "Compare tabs" });
     await comparison.waitFor();
+    const compareTab = tab(0, "Compare");
+    assert.equal(await compareTab.getAttribute("aria-selected"), "true");
+    assert.equal(await group(0).getByRole("tab").count(), 3);
+    assert.equal(await comparison.getByLabel("Left tab").getByRole("option", { name: "Compare", exact: true }).count(), 0);
     assert.match(await comparison.innerText(), /before/);
     assert.match(await comparison.innerText(), /after/);
     await comparison.getByRole("button", { name: "Show diff" }).click();
@@ -356,12 +477,22 @@ test("context menu group actions and comparison show selected tab input and diff
       .waitFor();
     await comparison.getByRole("button", { name: "Swap" }).click();
     assert.equal(await comparison.getByLabel("Left tab").inputValue(), "tab-2");
+    await tab(0, "Tab 2").click();
+    assert.equal(await group(0).getByRole("textbox", { name: "Input", exact: true }).innerText(), "after");
+    await compareTab.click();
+    await comparison.waitFor();
+    assert.equal(await comparison.getByLabel("Left tab").inputValue(), "tab-2");
+    await comparison.locator(".comparison-diff").getByText(/before/).waitFor();
+    await page.getByRole("button", { name: "Compare tabs" }).click();
+    assert.equal(await group(0).getByRole("tab").count(), 3);
     await comparison.getByLabel("Comparison layout").selectOption("vertical");
     assert.equal(
       await comparison.getByRole("separator").getAttribute("aria-orientation"),
       "horizontal",
     );
     await comparison.getByRole("button", { name: "Close comparison" }).click();
+    assert.equal(await tab(0, "Compare").count(), 0);
+    assert.equal(await group(0).getByRole("textbox", { name: "Input", exact: true }).innerText(), "after");
     await menu(0, "Tab 2", "Split Down");
     await group(1).waitFor();
     await group(1).getByRole("button", { name: "New tab" }).click();
@@ -369,6 +500,42 @@ test("context menu group actions and comparison show selected tab input and diff
     assert.equal(await group(0).getByRole("tab").count(), 3);
     await menu(0, "Tab 3", "Unsplit");
     await group(1).waitFor({ state: "detached" });
+  });
+});
+
+test("Compare tab closes independently with the tab button and keyboard shortcut", async () => {
+  await withApp(async ({ page }) => {
+    const input = page.getByRole("textbox", { name: "Input", exact: true });
+    await input.fill("first draft");
+    await page.getByRole("button", { name: "New tab" }).click();
+    await input.fill("second draft");
+    const compareButton = page.getByRole("button", { name: "Compare tabs", exact: true });
+    await compareButton.click();
+    await page.getByRole("tab", { name: "Compare", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Close Compare", exact: true }).click();
+    assert.equal(await page.getByRole("tab", { name: "Compare", exact: true }).count(), 0);
+    assert.equal(await input.innerText(), "second draft");
+    await compareButton.click();
+    await page.getByRole("tab", { name: "Compare", exact: true }).waitFor();
+    await page.keyboard.press("Meta+w");
+    assert.equal(await page.getByRole("tab", { name: "Compare", exact: true }).count(), 0);
+    assert.equal(await input.innerText(), "second draft");
+    await page.getByRole("tab", { name: "Tab 1", exact: true }).click();
+    assert.equal(await input.innerText(), "first draft");
+  });
+});
+
+test("closing the final comparison source leaves a usable workspace", async () => {
+  await withApp(async ({ page }) => {
+    await page.getByRole("button", { name: "New tab" }).click();
+    await page.getByRole("button", { name: "Compare tabs" }).click();
+    await page.getByRole("tab", { name: "Tab 1", exact: true }).click();
+    await page.keyboard.press("Meta+w");
+    await page.getByRole("tab", { name: "Tab 2", exact: true }).click();
+    await page.keyboard.press("Meta+w");
+    await page.getByRole("heading", { name: "JSON", exact: true }).waitFor();
+    assert.equal(await page.getByRole("tab", { name: "Compare", exact: true }).count(), 0);
+    assert.equal(await page.getByRole("tab").count(), 1);
   });
 });
 

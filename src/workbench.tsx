@@ -43,6 +43,7 @@ type WorkbenchProps = {
     rustStatus: Record<string, string>;
     rustVersions: Record<string, string>;
     cancelRust: (id: string) => void;
+    nodeBusy: ReadonlySet<string>;
     setSuggestions: React.Dispatch<React.SetStateAction<{tabId: string; toolIds: string[]} | null>>;
     addTab: TabActions["addTab"];
     revealPane: (id: string, groupId: string, pane: "input" | "output") => void;
@@ -79,7 +80,7 @@ const previewHeader = `<!doctype html><meta charset="utf-8">
 export function Workbench({ tab, groupId, context }: WorkbenchProps) {
   const {
     groups, groupViews, layout, visiblePane, paneRatios, editTab, runManually, phpStatus, cancelPhp,
-    rustStatus, rustVersions, cancelRust,
+    rustStatus, rustVersions, cancelRust, nodeBusy,
     pasteTab, copyTab, saveTab, savedTab, copiedTab, setSuggestions, addTab,
     revealPane, switchTool, hint, setGroupViews, setVisiblePane, changeLayout,
     suggestions, editorSessions, theme, setPaneRatios,
@@ -169,7 +170,9 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
   const imageType = ["base64-image", "qr"].includes(selected.id)
     ? /^data:image\/(png|jpeg|gif|webp);base64,/.exec(output)?.[1]
     : undefined;
-  const runner = selectedId === "php-runner" || selectedId === "rust-runner";
+  const isNode = selectedId === "node-runner";
+  const runner = selectedId === "php-runner" || isRust || isNode;
+  const runningNode = isNode && nodeBusy.has(activeId);
   const language = [...editorLanguage(selectedId, mode, "input", input), ...textEditorExtensions];
   const inputSessionKey = `${groupId}/${activeId}/${selectedId}/input`;
   const changedSessionKey = `${groupId}/${activeId}/${selectedId}/changed`;
@@ -239,10 +242,11 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
           )}
           {isRust && rustBusy && <span role="status">{rustBusy} Rust…</span>}
           {isRust && rustBusy && <Button onClick={() => cancelRust(activeId)}>Cancel</Button>}
+          {runningNode && <span role="status">Running Node.js…</span>}
           <Button
             variant="primary"
             className="run-button"
-            disabled={(selectedId === "php-runner" && !!phpStatus[activeId]) ||
+            disabled={runningNode || (selectedId === "php-runner" && !!phpStatus[activeId]) ||
               (isRust && (!!rustBusy || !rustVersionValid || !rustReady || (!rustReady.version && !rustReady.canInstall)))}
             onClick={() => void run()}
           >

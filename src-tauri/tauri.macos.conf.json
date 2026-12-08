@@ -1,0 +1,18 @@
+{
+  "bundle": {
+    "fileAssociations": [
+      { "ext": ["json"], "name": "JSON", "contentTypes": ["public.json"], "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["jsonl", "ndjson", "geojson", "topojson", "jsonld", "webmanifest"], "name": "JSON data", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["yaml", "yml"], "name": "YAML", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["csv", "tsv", "psv"], "name": "Delimited text", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["xml", "xhtml", "xsd", "xsl", "xslt", "rss", "atom", "wsdl", "gpx", "kml", "xlf", "xliff"], "name": "XML", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["html", "htm", "erb"], "name": "HTML and templates", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["css", "less", "scss"], "name": "Stylesheet", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["js", "mjs", "cjs", "ts", "mts", "tsx", "jsx"], "name": "JavaScript and TypeScript source", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["sql"], "name": "SQL", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["md", "markdown", "mdown", "mkd"], "name": "Markdown", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["svg"], "name": "SVG", "role": "Viewer", "rank": "Alternate" },
+      { "ext": ["php", "phtml", "rs"], "name": "PHP and Rust source", "role": "Viewer", "rank": "Alternate" }
+    ]
+  }
+}

@@ -20,7 +20,7 @@ test("Rust Runner installs on request, executes WASM, and restores version pins 
 
     const sidebar = page.getByRole("complementary", { name: "Tools" });
     const runners = sidebar.locator(".tool-group").filter({ has: page.getByText("Run Code", { exact: true }) });
-    assert.deepEqual(await runners.locator("button").allTextContents(), ["PHP Runner", "Rust Runner"]);
+    assert.deepEqual(await runners.locator("button").allTextContents(), ["PHP Runner", "Rust Runner", "Node Runner"]);
     const rust = runners.getByRole("button", { name: "Rust Runner", exact: true });
     const sidebarIcon = rust.locator("img");
     await sidebarIcon.waitFor();

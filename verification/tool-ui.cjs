@@ -213,8 +213,7 @@ async function runCase(page, bridge, entry, tool) {
 }
 
 async function main() {
-  // Code runners use dedicated WebAssembly execution suites.
-  const tools = (await catalog()).filter(({ id }) => !["php-runner", "rust-runner"].includes(id));
+  const tools = (await catalog()).filter(({ group }) => group !== "Run Code");
   for (const tool of tools)
     for (const mode of tool.modes) {
       assert.ok(

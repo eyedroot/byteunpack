@@ -47,6 +47,7 @@ import {
   Terminal,
   FileType2,
   FileTerminal,
+  SquareTerminal,
   Cpu,
   type LucideIcon,
 } from "lucide-react";
@@ -235,6 +236,15 @@ export const tools: Tool[] = [
     Cpu,
     "Enter Rust code",
     [mode("stable", "Stable")],
+  ),
+  tool(
+    "node-runner",
+    "Node Runner",
+    "Run a single-file snippet with Node.js 22.13 or later",
+    "Run Code",
+    SquareTerminal,
+    "Enter JavaScript, TypeScript, or JSX",
+    [mode("ts", "TypeScript"), mode("tsx", "TSX"), mode("jsx", "JSX"), mode("js", "JavaScript")],
   ),
 
   tool(

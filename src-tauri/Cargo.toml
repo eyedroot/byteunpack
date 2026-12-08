@@ -1,6 +1,6 @@
 [package]
 name = "byteunpack-desktop"
-version = "0.1.6"
+version = "0.1.7"
 edition = "2021"
 
 [lib]
@@ -36,7 +36,7 @@ libc = "0.2"
 core-foundation = "0.10"
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["NSGeometry", "NSURL"] }
-objc2-app-kit = { version = "0.3", default-features = false, features = ["NSApplication", "NSEvent", "NSGraphics", "NSPanel", "NSPasteboard", "NSResponder", "NSScreen", "NSView", "NSWindow", "NSWorkspace", "block2"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSApplication", "NSButton", "NSControl", "NSEvent", "NSGraphics", "NSPanel", "NSPasteboard", "NSResponder", "NSScreen", "NSView", "NSWindow", "NSWorkspace", "block2"] }
 block2 = "0.6"
 
 [dev-dependencies]

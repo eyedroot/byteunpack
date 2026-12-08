@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { WorkspaceSaveQueue, type WorkspaceLayout } from "./workspace-save-queue";
 import { usePreferences } from "./preferences";
-import { initialWorkspaceTabs, workspaceTabsReducer, type WorkspaceTab, type WorkspaceTabsState, type SplitDirection } from "./workspace-state";
+import { initialWorkspaceTabs, workspaceTabsReducer, type NewTabOptions, type WorkspaceTab, type WorkspaceTabsState, type SplitDirection } from "./workspace-state";
 
 function normalizeRestoredTab(tab: WorkspaceTab): WorkspaceTab {
   return {
@@ -176,8 +176,8 @@ export function useWorkspaceTabs() {
   }, []);
 
   const addTab = useCallback(
-    (toolId: string, mode: string, groupId?: string, initialInput?: string) =>
-      dispatch({ type: "add", toolId, mode, groupId, initialInput }),
+    (toolId: string, mode: string, groupId?: string, initialInput?: string, options?: NewTabOptions) =>
+      dispatch({ type: "add", toolId, mode, groupId, initialInput, options }),
     [],
   );
   const selectTab = useCallback(

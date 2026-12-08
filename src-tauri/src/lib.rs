@@ -1,6 +1,7 @@
 mod drag;
 mod fonts;
 mod input_monitoring_settings;
+mod node_runner;
 #[cfg(target_os = "macos")]
 mod quick_copy;
 mod quick_panel;
@@ -16,6 +17,7 @@ mod shortcuts;
 mod tool_commands;
 mod updater;
 mod window;
+mod workspace_files;
 mod workspace_ipc;
 mod workspace_store;
 
@@ -44,6 +46,7 @@ pub fn run() {
         .manage(updater::UpdateState::default())
         .manage(quick_panel::QuickPanelState::default())
         .manage(rust_runner::RustRunnerState::default())
+        .manage(workspace_files::WorkspaceFiles::default())
         .manage(workspace_ipc::WorkspaceDatabase::default())
         .manage(workspace_ipc::WorkspaceExit::default())
         .plugin(
@@ -130,6 +133,13 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if window.label() == "main" {
+                if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) =
+                    event
+                {
+                    workspace_files::enqueue(window.app_handle(), paths.clone());
+                }
+            }
             if matches!(window.label(), "main" | quick_panel::LABEL) {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                     api.prevent_close();
@@ -139,6 +149,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             run_tool,
+            node_runner::node_runner_run,
+            workspace_files::take_workspace_files,
             rust_runner::rust_runner_status,
             rust_runner::rust_runner_compile,
             rust_runner::rust_runner_cancel,
@@ -171,6 +183,17 @@ pub fn run() {
         .run(|app, event| {
             if let tauri::RunEvent::ExitRequested { code, api, .. } = &event {
                 workspace_ipc::flush_before_exit(app, *code, api);
+            }
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = &event {
+                let paths: Vec<_> = urls
+                    .iter()
+                    .filter_map(|url| url.to_file_path().ok())
+                    .collect();
+                if !paths.is_empty() {
+                    workspace_files::enqueue(app, paths);
+                    show_main(app);
+                }
             }
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen {

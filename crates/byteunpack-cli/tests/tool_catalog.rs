@@ -401,8 +401,8 @@ fn every_native_tool_runs_through_the_cli() {
             let rest = call.trim_start().strip_prefix('"')?;
             rest.split_once('"').map(|(id, _)| id)
         })
-        // The code runners execute in a WebView worker and have dedicated UI tests.
-        .filter(|id| !matches!(*id, "php-runner" | "rust-runner"))
+        // Desktop code runners have dedicated UI tests.
+        .filter(|id| !matches!(*id, "php-runner" | "rust-runner" | "node-runner"))
         .collect();
     let tested: BTreeSet<&str> = cases.iter().map(|case| case.id).collect();
     assert_eq!(native.len(), 47);

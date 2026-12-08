@@ -44,6 +44,7 @@ const languages: Record<string, Extension> = {
   javascript: javascript(),
   jsx: javascript({ jsx: true }),
   typescript: javascript({ typescript: true }),
+  tsx: javascript({ typescript: true, jsx: true }),
   xml: xml(),
   yaml: yaml(),
   php: php({ plain: true }),
@@ -112,6 +113,9 @@ export function editorLanguage(toolId: string, mode: string, source: "input" | "
   if (toolId === "php-runner" && source === "input" && input?.trimStart().startsWith("<")) return [taggedPhp];
   let language = formatLanguages[toolId];
   if (toolId === "sql-format") language = `sql-${mode || "generic"}`;
+  if (toolId === "node-runner" && source === "input") {
+    language = { js: "javascript", ts: "typescript", tsx: "tsx", jsx: "jsx" }[mode] ?? "typescript";
+  }
   if (!language) {
     language = source === "input" ? inputLanguages[toolId] : outputLanguages[toolId];
   }

@@ -16,6 +16,7 @@ export function AutoRunTab({
       !enabled ||
       tab.toolId === "php-runner" ||
       tab.toolId === "rust-runner" ||
+      tab.toolId === "node-runner" ||
       tab.unloaded ||
       tab.manualRunRequired ||
       (!tab.modified && tab.output !== undefined) ||

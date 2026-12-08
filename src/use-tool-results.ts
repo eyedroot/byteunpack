@@ -4,6 +4,7 @@ import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { secondaryInput } from "./tool-options";
 import { runPhp, type PhpRunnerVersion } from "./php-runner/runtime";
 import { runRust } from "./rust-runner/runtime";
+import { runNode } from "./node-runner/runtime";
 import { RunnerExecutionError } from "./runner-diagnostics";
 import type { WorkspaceTab, useWorkspaceTabs } from "./workspace-tabs";
 
@@ -25,6 +26,8 @@ export function useToolResults(
   const [rustStatus, setRustStatus] = useState<Record<string, string>>({});
   const [rustVersions, setRustVersions] = useState<Record<string, string>>({});
   const rustRuns = useRef(new Map<string, AbortController>());
+  const [nodeBusy, setNodeBusy] = useState<ReadonlySet<string>>(new Set());
+  const nodeRuns = useRef(new Set<string>());
   const runRequests = useRef(new Map<string, number>());
   const nextRunRequest = useCallback((id: string) => {
     const request = (runRequests.current.get(id) ?? 0) + 1;
@@ -37,6 +40,7 @@ export function useToolResults(
       const tab = currentTabs.current.find((item) => item.id === id);
       if (!tab || tab.unloaded) return false;
       if (tab.toolId === "rust-runner" && rustRuns.current.has(id)) return false;
+      if (tab.toolId === "node-runner" && nodeRuns.current.has(id)) return false;
       phpRuns.current.get(id)?.abort();
       rustRuns.current.get(id)?.abort();
       const controller = new AbortController();
@@ -70,6 +74,10 @@ export function useToolResults(
           });
           output = result.output;
           if (stillCurrent()) setRustVersions((current) => ({ ...current, [id]: result.version }));
+        } else if (tab.toolId === "node-runner") {
+          nodeRuns.current.add(id);
+          setNodeBusy(new Set(nodeRuns.current));
+          output = await runNode(tab.mode, tab.input);
         } else {
           output = await invoke<string>("run_tool", {
             tool: tab.toolId,
@@ -101,6 +109,10 @@ export function useToolResults(
         }
         return false;
       } finally {
+        if (tab.toolId === "node-runner") {
+          nodeRuns.current.delete(id);
+          setNodeBusy(new Set(nodeRuns.current));
+        }
         if (phpRuns.current.get(id) === controller) {
           phpRuns.current.delete(id);
           setPhpStatus((current) => {
@@ -181,6 +193,7 @@ export function useToolResults(
     cancelPhp: (id: string) => phpRuns.current.get(id)?.abort(),
     rustStatus,
     rustVersions,
+    nodeBusy,
     cancelRust: (id: string) => rustRuns.current.get(id)?.abort(),
     nextRunRequest,
     runSplitTab,

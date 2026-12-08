@@ -40,6 +40,11 @@ export type WorkspaceGroup = {
   activeId: string;
 };
 
+export type NewTabOptions = Partial<Pick<WorkspaceTab, "name" | "parameters">>;
+
+export const comparisonToolId = "workspace-comparison";
+const comparisonTabId = "workspace-comparison";
+
 export type SplitDirection = "horizontal" | "vertical";
 
 export type WorkspaceTabsState = {
@@ -60,6 +65,7 @@ type Action =
       mode: string;
       groupId?: string;
       initialInput?: string;
+      options?: NewTabOptions;
     }
   | { type: "duplicate"; id: string; copyId: string }
   | { type: "select"; id: string; groupId?: string }
@@ -142,6 +148,13 @@ export function workspaceTabsReducer(
       };
     case "add": {
       const tab = createTab(state.nextNumber, action.toolId, action.mode, action.initialInput);
+      if (action.toolId === comparisonToolId) {
+        if (state.tabs.some((item) => item.id === comparisonTabId)) return state;
+        tab.id = comparisonTabId;
+        tab.name = "Compare";
+      }
+      if (action.options?.name) tab.name = action.options.name;
+      if (action.options?.parameters) tab.parameters = action.options.parameters;
       const groupId = action.groupId ?? state.activeGroupId;
       if (!state.groups.some((group) => group.id === groupId)) return state;
       return {
@@ -154,7 +167,7 @@ export function workspaceTabsReducer(
         ),
         activeGroupId: groupId,
         activeId: tab.id,
-        nextNumber: state.nextNumber + 1,
+        nextNumber: state.nextNumber + (action.toolId === comparisonToolId ? 0 : 1),
       };
     }
     case "duplicate": {
@@ -228,15 +241,29 @@ export function workspaceTabsReducer(
       );
       const activeGroup =
         groups.find((item) => item.id === state.activeGroupId) ?? groups[0];
+      const remainingTabs = state.tabs.filter((tab) =>
+        groups.some((item) => item.tabIds.includes(tab.id)),
+      );
+      if (remainingTabs.every((tab) => tab.toolId === comparisonToolId)) {
+        const tab = createTab(state.nextNumber, "json", "format");
+        const group = { id: activeGroup.id, tabIds: [tab.id], activeId: tab.id };
+        return {
+          ...state,
+          tabs: [tab],
+          groups: [group],
+          activeGroupId: group.id,
+          activeId: tab.id,
+          splitDirection: null,
+          nextNumber: state.nextNumber + 1,
+        };
+      }
       return {
         ...state,
         groups,
         activeGroupId: activeGroup.id,
         activeId: activeGroup.activeId,
         splitDirection: groups.length === 1 ? null : state.splitDirection,
-        tabs: state.tabs.filter((tab) =>
-          groups.some((item) => item.tabIds.includes(tab.id)),
-        ),
+        tabs: remainingTabs,
       };
     }
     case "split": {

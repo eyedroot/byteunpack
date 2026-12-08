@@ -32,6 +32,7 @@ async function withApp(test, {
   restoreWorkspace = false,
   workspaceLayout = null,
   workspaceTabs = [],
+  workspaceFiles = [],
   phpRuntimeFixtures = false,
 } = {}) {
   const dist = path.join(root, "dist");
@@ -59,6 +60,7 @@ async function withApp(test, {
       saves: [],
       workspaceLayout,
       workspaceTabs: new Map(workspaceTabs.map((tab) => [tab.id, tab])),
+      workspaceFiles: [...workspaceFiles],
       update: { current: currentVersion, latest: null, updateAvailable: false },
       quickPanelInput: null,
       quickPanelShortcut: { supported: true, enabled: false, permitted: false, listening: false },
@@ -112,6 +114,11 @@ async function withApp(test, {
         switch (command) {
           case "run_tool":
             return runTool(args);
+          case "take_workspace_files":
+            return bridge.workspaceFiles.splice(0, 4);
+          case "node_runner_run":
+            if (!bridge.nodeRunnerRun) throw new Error("Node execution fixture is not configured");
+            return bridge.nodeRunnerRun(args);
           case "rust_runner_status":
             if (!bridge.rustRunnerStatus) throw new Error("Rust status fixture is not configured");
             return bridge.rustRunnerStatus(args);

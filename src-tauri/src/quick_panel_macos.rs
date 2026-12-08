@@ -3,7 +3,7 @@ use std::cell::RefCell;
 use objc2::{define_class, msg_send, rc::Retained, MainThreadOnly};
 use objc2_app_kit::{
     NSBackingStoreType, NSEvent, NSEventType, NSPanel, NSResponder, NSWindow,
-    NSWindowCollectionBehavior, NSWindowStyleMask, NSWindowTitleVisibility,
+    NSWindowButton, NSWindowCollectionBehavior, NSWindowStyleMask, NSWindowTitleVisibility,
 };
 use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize, NSString};
 use tauri::WebviewWindow;
@@ -80,6 +80,15 @@ fn panel_for(
     panel.setContentMinSize(NSSize::new(410.0, 340.0));
     // Keep the hidden Tauri window as the webview's IPC owner.
     panel.setContentView(Some(&content));
+    for kind in [
+        NSWindowButton::CloseButton,
+        NSWindowButton::MiniaturizeButton,
+        NSWindowButton::ZoomButton,
+    ] {
+        if let Some(button) = panel.standardWindowButton(kind) {
+            button.setHidden(true);
+        }
+    }
     PANEL.with(|cell| *cell.borrow_mut() = Some(panel.clone()));
     Ok(panel)
 }
