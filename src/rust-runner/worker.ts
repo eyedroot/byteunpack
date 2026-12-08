@@ -1,9 +1,12 @@
 import { ConsoleStdout, File, OpenFile, WASI } from "@bjorn3/browser_wasi_shim";
+import { rustPanicDiagnostic } from "./diagnostics";
 
 const maxOutputBytes = 1024 * 1024;
 
 self.onmessage = async (event: MessageEvent<ArrayBuffer>) => {
   const buffer = new Uint8Array(maxOutputBytes);
+  const stderrDecoder = new TextDecoder();
+  let stderr = "";
   let outputSize = 0;
   const write = (bytes: Uint8Array) => {
     if (bytes.byteLength > buffer.byteLength - outputSize) {
@@ -17,7 +20,10 @@ self.onmessage = async (event: MessageEvent<ArrayBuffer>) => {
     const wasi = new WASI(["snippet.wasm"], [], [
       new OpenFile(new File([], { readonly: true })),
       new ConsoleStdout(write),
-      new ConsoleStdout(write),
+      new ConsoleStdout((bytes) => {
+        write(bytes);
+        stderr += stderrDecoder.decode(bytes, { stream: true });
+      }),
     ]);
     const module = await WebAssembly.compile(event.data);
     const instance = await WebAssembly.instantiate(module, {
@@ -32,6 +38,10 @@ self.onmessage = async (event: MessageEvent<ArrayBuffer>) => {
     self.postMessage({ output: output() });
   } catch (reason) {
     const error = reason instanceof Error ? reason.message : String(reason);
-    self.postMessage({ error: [error, output()].filter(Boolean).join("\n") });
+    const diagnostic = rustPanicDiagnostic(stderr + stderrDecoder.decode());
+    self.postMessage({
+      error: [error, output()].filter(Boolean).join("\n"),
+      diagnostics: diagnostic ? [diagnostic] : [],
+    });
   }
 };

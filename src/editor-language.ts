@@ -59,6 +59,7 @@ const languages: Record<string, Extension> = {
   "sql-postgres": sql({ dialect: PostgreSQL }),
   "sql-plsql": sql({ dialect: PLSQL }),
 };
+const taggedPhp = php();
 
 const formatLanguages: Record<string, string> = {
   "html-format": "html",
@@ -107,7 +108,8 @@ const outputLanguages: Record<string, string> = {
   "markdown-preview": "html",
 };
 
-export function editorLanguage(toolId: string, mode: string, source: "input" | "output"): Extension[] {
+export function editorLanguage(toolId: string, mode: string, source: "input" | "output", input?: string): Extension[] {
+  if (toolId === "php-runner" && source === "input" && input?.trimStart().startsWith("<")) return [taggedPhp];
   let language = formatLanguages[toolId];
   if (toolId === "sql-format") language = `sql-${mode || "generic"}`;
   if (!language) {

@@ -4,6 +4,7 @@ import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { secondaryInput } from "./tool-options";
 import { runPhp, type PhpRunnerVersion } from "./php-runner/runtime";
 import { runRust } from "./rust-runner/runtime";
+import { RunnerExecutionError } from "./runner-diagnostics";
 import type { WorkspaceTab, useWorkspaceTabs } from "./workspace-tabs";
 
 const imageTypes: Record<string, string> = {
@@ -32,7 +33,7 @@ export function useToolResults(
   }, []);
 
   const runSplitTab = useCallback(
-    async (id: string, installRust = false) => {
+    async (id: string, installRust = false, revealDiagnostics?: () => void) => {
       const tab = currentTabs.current.find((item) => item.id === id);
       if (!tab || tab.unloaded) return false;
       if (tab.toolId === "rust-runner" && rustRuns.current.has(id)) return false;
@@ -86,11 +87,18 @@ export function useToolResults(
           modified: false,
           manualRunRequired: false,
           error: "",
+          diagnostics: undefined,
         });
         return true;
       } catch (reason) {
-        if (!controller.signal.aborted && stillCurrent())
-          patchTab(id, { error: String(reason) });
+        if (!controller.signal.aborted && stillCurrent()) {
+          if (reason instanceof RunnerExecutionError) {
+            patchTab(id, { error: reason.message, diagnostics: reason.diagnostics });
+            if (reason.diagnostics.length) revealDiagnostics?.();
+          } else {
+            patchTab(id, { error: String(reason), diagnostics: undefined });
+          }
+        }
         return false;
       } finally {
         if (phpRuns.current.get(id) === controller) {

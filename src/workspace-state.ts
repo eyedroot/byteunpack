@@ -1,4 +1,5 @@
 import type { Parameters } from "./tool-options";
+import type { RunnerDiagnostic } from "./runner-diagnostics";
 import { runnerSamples } from "./runner-samples";
 
 export type WorkspaceTab = {
@@ -15,6 +16,7 @@ export type WorkspaceTab = {
   modified?: boolean;
   manualRunRequired?: boolean;
   error: string;
+  diagnostics?: readonly RunnerDiagnostic[];
   drafts?: Record<
     string,
     Pick<
@@ -403,7 +405,7 @@ export function workspaceTabsReducer(
             manualRunRequired: false,
             error: "",
           };
-          return { ...tab, ...next, toolId: action.toolId, drafts, error: next.error ?? "" };
+          return { ...tab, ...next, toolId: action.toolId, drafts, error: next.error ?? "", diagnostics: undefined };
         }),
       };
     }

@@ -10,7 +10,7 @@ ByteUnpack은 macOS용 오픈소스 개발 도구입니다. JSON·SQL을 포맷�
 
 ## macOS 다운로드
 
-[ByteUnpack 0.1.4 Apple Silicon용 다운로드](https://github.com/eyedroot/byteunpack/releases/download/v0.1.4/ByteUnpack-0.1.4-macOS-arm64.zip) · [릴리스 노트와 체크섬](https://github.com/eyedroot/byteunpack/releases/tag/v0.1.4)
+[ByteUnpack 0.1.5 Apple Silicon용 다운로드](https://github.com/eyedroot/byteunpack/releases/download/v0.1.5/ByteUnpack-0.1.5-macOS-arm64.zip) · [릴리스 노트와 체크섬](https://github.com/eyedroot/byteunpack/releases/tag/v0.1.5)
 
 macOS 14 이상에서 실행할 수 있습니다. ZIP을 풀고 `ByteUnpack.app`을 응용 프로그램 폴더로 옮긴 뒤 실행하세요. 앱은 Developer ID Application으로 서명했으며 Apple 공증 티켓을 포함합니다. 0.1.2부터는 앱의 업데이트 팝업에서 다운로드하고 설치할 수 있습니다.
 

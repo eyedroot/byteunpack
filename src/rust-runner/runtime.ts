@@ -1,8 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
+import { RunnerExecutionError, type RunnerDiagnostic } from "../runner-diagnostics";
 
 type RustPreparation = { version: string | null; canInstall: boolean };
 type RustArtifact = { wasm: string; version: string };
-type RustWorkerResult = { output: string } | { error: string };
+type RustWorkerResult = { output: string } | { error: string; diagnostics: RunnerDiagnostic[] };
 type RustRunOptions = {
   install: boolean;
   signal?: AbortSignal;
@@ -42,8 +43,12 @@ function execute(bytes: Uint8Array<ArrayBuffer>, signal?: AbortSignal): Promise<
     signal?.addEventListener("abort", cancel, { once: true });
     worker.onmessage = (event: MessageEvent<RustWorkerResult>) => {
       finish();
-      if ("error" in event.data) reject(new Error(event.data.error));
-      else resolve(event.data.output);
+      if ("error" in event.data) {
+        const { error, diagnostics } = event.data;
+        reject(diagnostics.length ? new RunnerExecutionError(error, diagnostics) : new Error(error));
+      } else {
+        resolve(event.data.output);
+      }
     };
     worker.onerror = (event) => {
       finish();
@@ -78,7 +83,14 @@ export async function runRust(
     signal?.addEventListener("abort", cancel, { once: true });
     void invoke<RustArtifact>("rust_runner_compile", {
       requestId, version, edition, source, install,
-    }).then(resolve, reject).finally(() => signal?.removeEventListener("abort", cancel));
+    }).then(resolve, (error: unknown) => {
+      if (error && typeof error === "object" && "message" in error &&
+          typeof error.message === "string" && "diagnostics" in error && Array.isArray(error.diagnostics)) {
+        reject(new RunnerExecutionError(error.message, error.diagnostics as RunnerDiagnostic[]));
+      } else {
+        reject(error);
+      }
+    }).finally(() => signal?.removeEventListener("abort", cancel));
   });
   if (signal?.aborted) throw cancellationError();
   onStatus?.("running");

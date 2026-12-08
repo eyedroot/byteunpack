@@ -299,7 +299,7 @@ function App() {
       cancelPhp(id);
       cancelRust(id);
       nextRunRequest(id);
-      patchTab(id, { ...patch, modified: true, error: "" });
+      patchTab(id, { ...patch, modified: true, error: "", diagnostics: undefined });
       setSavedTab((tab) => (tab === id ? null : tab));
       setCopiedTab((tab) => (tab === id ? null : tab));
       setSuggestions((current) => (current?.tabId === id ? null : current));
@@ -386,7 +386,8 @@ function App() {
   const runManually = useCallback(
     async (id: string, groupId: string, installRust = false) => {
       const tab = currentTabs.current.find((item) => item.id === id);
-      if ((await runSplitTab(id, installRust)) && tab?.toolId !== "diff")
+      const succeeded = await runSplitTab(id, installRust, () => revealPane(id, groupId, "input"));
+      if (succeeded && tab?.toolId !== "diff")
         revealPane(id, groupId, "output");
     },
     [revealPane, runSplitTab],

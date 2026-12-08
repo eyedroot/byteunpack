@@ -66,3 +66,54 @@ test("PHP Runner executes real versioned WebAssembly and reuses installed runtim
     await output.filter({ hasText: "Still responsive" }).waitFor();
   }, { phpRuntimeFixtures: true });
 });
+
+test("PHP Runner marks parse errors on the original line and distinguishes callable names", async () => {
+  await withApp(async ({ page }) => {
+    await page.getByRole("button", { name: "PHP Runner", exact: true }).click();
+    const input = page.getByRole("textbox", { name: "Input", exact: true });
+    const run = page.locator(".run-button");
+    const mark = page.locator(".input-pane .cm-lintRange-error");
+    const marker = page.locator(".input-pane .cm-lint-marker-error");
+    const footer = page.getByRole("alert");
+    const code = [
+      "class Scores { public function items(): array { return [3, 5, 8, 12]; } }",
+      "function total(array $items): int { return array_sum($items); }",
+      "$scores = (new Scores())->items();",
+      "if (!empty($scores)) {",
+      "    echo total($scores)",
+      "}",
+    ].join("\n");
+
+    await input.fill("<?php\n" + code);
+    await run.click();
+    await marker.waitFor();
+    assert.equal((await mark.textContent()).trim(), "}");
+    assert.ok(await mark.evaluate((node) => node.closest(".cm-line") === node.closest(".cm-content").children[6]));
+    assert.doesNotMatch(await footer.textContent(), /<br|<b>|&quot;/);
+    await marker.hover();
+    await page.locator(".cm-tooltip").filter({ hasText: /expecting/ }).waitFor();
+
+    const colors = await input.evaluate((editor) => {
+      const tokenColor = (token, index) => {
+        const spans = Array.from(editor.children[index].querySelectorAll("span"));
+        const span = spans.find((node) => node.textContent === token);
+        return span ? getComputedStyle(span).color : null;
+      };
+      return [tokenColor("array_sum", 2), tokenColor("items", 3)];
+    });
+    assert.ok(colors.every(Boolean));
+    assert.notEqual(colors[0], colors[1]);
+
+    await input.fill(code);
+    await marker.waitFor({ state: "hidden" });
+    await run.click();
+    await marker.waitFor();
+    assert.ok(await mark.evaluate((node) => node.closest(".cm-line") === node.closest(".cm-content").children[5]));
+
+    await input.fill(code.replace("echo total($scores)", "echo total($scores);"));
+    await marker.waitFor({ state: "hidden" });
+    await run.click();
+    await page.locator(".output-pane .cm-content").filter({ hasText: "28" }).waitFor();
+    assert.equal(await marker.count(), 0);
+  }, { phpRuntimeFixtures: true });
+});

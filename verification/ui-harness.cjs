@@ -270,7 +270,7 @@ async function withApp(test, {
             if (cmd === "workspace_flush_complete") window.__lastWorkspaceFlush = args.requestId;
             return result;
           } catch (error) {
-            throw error.message;
+            throw error instanceof Error ? error.message : error;
           }
         },
       };

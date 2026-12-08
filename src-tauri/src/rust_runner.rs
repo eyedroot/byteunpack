@@ -40,6 +40,120 @@ pub(crate) struct RustRunnerOutput {
     version: String,
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct RustDiagnostic {
+    message: String,
+    line: u64,
+    column: u64,
+    end_line: u64,
+    end_column: u64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+pub(crate) enum RustRunnerError {
+    Message(String),
+    Compiler {
+        message: String,
+        diagnostics: Vec<RustDiagnostic>,
+    },
+}
+
+impl From<String> for RustRunnerError {
+    fn from(message: String) -> Self {
+        Self::Message(message)
+    }
+}
+
+impl From<&str> for RustRunnerError {
+    fn from(message: &str) -> Self {
+        Self::Message(message.to_owned())
+    }
+}
+
+fn compiler_error(error: String) -> RustRunnerError {
+    let Some(stderr) = error.strip_prefix("Rust failed: ") else {
+        return error.into();
+    };
+    let mut rendered = Vec::new();
+    let mut diagnostics = Vec::new();
+    let mut found_json = false;
+    for line in stderr.lines() {
+        let Ok(diagnostic) = serde_json::from_str::<serde_json::Value>(line) else {
+            if !line.is_empty() {
+                rendered.push(line.to_owned());
+            }
+            continue;
+        };
+        if diagnostic
+            .get("$message_type")
+            .and_then(|value| value.as_str())
+            != Some("diagnostic")
+        {
+            continue;
+        }
+        found_json = true;
+        if let Some(text) = diagnostic.get("rendered").and_then(|value| value.as_str()) {
+            rendered.push(text.trim_end().to_owned());
+        }
+        if diagnostic.get("level").and_then(|value| value.as_str()) != Some("error") {
+            continue;
+        }
+        let Some(message) = diagnostic.get("message").and_then(|value| value.as_str()) else {
+            continue;
+        };
+        for span in diagnostic
+            .get("spans")
+            .and_then(|value| value.as_array())
+            .into_iter()
+            .flatten()
+        {
+            if span.get("is_primary").and_then(|value| value.as_bool()) != Some(true)
+                || span.get("file_name").and_then(|value| value.as_str()) != Some("main.rs")
+            {
+                continue;
+            }
+            let (Some(line), Some(column), Some(end_line), Some(end_column)) = (
+                span.get("line_start").and_then(|value| value.as_u64()),
+                span.get("column_start").and_then(|value| value.as_u64()),
+                span.get("line_end").and_then(|value| value.as_u64()),
+                span.get("column_end").and_then(|value| value.as_u64()),
+            ) else {
+                continue;
+            };
+            if [line, column, end_line, end_column].contains(&0) {
+                continue;
+            }
+            let message = match span.get("label").and_then(|value| value.as_str()) {
+                Some(label) if !label.is_empty() && label != message => {
+                    format!("{message}: {label}")
+                }
+                _ => message.to_owned(),
+            };
+            diagnostics.push(RustDiagnostic {
+                message,
+                line,
+                column,
+                end_line,
+                end_column,
+            });
+        }
+    }
+    if !found_json {
+        return error.into();
+    }
+    let detail = rendered.join("\n");
+    RustRunnerError::Compiler {
+        message: if detail.is_empty() {
+            "Rust compilation failed.".into()
+        } else {
+            format!("Rust failed: {detail}")
+        },
+        diagnostics,
+    }
+}
+
 fn main_window(window: &WebviewWindow) -> Result<(), String> {
     if window.label() == "main" {
         Ok(())
@@ -444,7 +558,7 @@ pub(crate) async fn rust_runner_compile(
     edition: String,
     source: String,
     install: bool,
-) -> Result<RustRunnerOutput, String> {
+) -> Result<RustRunnerOutput, RustRunnerError> {
     main_window(&window)?;
     validate_version(&version)?;
     if !matches!(edition.as_str(), "2021" | "2024") {
@@ -466,62 +580,66 @@ pub(crate) async fn rust_runner_compile(
     }
     let run_id = request_id.clone();
     let handle = app.clone();
-    let result = tauri::async_runtime::spawn_blocking(move || {
-        let (cargo_home, rustup_home) = private_paths(&handle)?;
-        let compiler = match find_compiler(&version, &cargo_home) {
-            Some(compiler) => compiler,
-            None if install => {
-                let state = handle.state::<RustRunnerState>();
-                let _guard = state.install.lock().map_err(|e| e.to_string())?;
-                if cancelled.load(Ordering::SeqCst) {
-                    return Err("Cancelled".into());
+    let result = tauri::async_runtime::spawn_blocking(
+        move || -> Result<RustRunnerOutput, RustRunnerError> {
+            let (cargo_home, rustup_home) = private_paths(&handle)?;
+            let compiler = match find_compiler(&version, &cargo_home) {
+                Some(compiler) => compiler,
+                None if install => {
+                    let state = handle.state::<RustRunnerState>();
+                    let _guard = state.install.lock().map_err(|e| e.to_string())?;
+                    if cancelled.load(Ordering::SeqCst) {
+                        return Err("Cancelled".into());
+                    }
+                    install_compiler(cargo_home, rustup_home, &version, &cancelled)?
                 }
-                install_compiler(cargo_home, rustup_home, &version, &cancelled)?
+                None => return Err("Rust toolchain is not installed. Choose Install & Run.".into()),
+            };
+            if cancelled.load(Ordering::SeqCst) {
+                return Err("Cancelled".into());
             }
-            None => return Err("Rust toolchain is not installed. Choose Install & Run.".into()),
-        };
-        if cancelled.load(Ordering::SeqCst) {
-            return Err("Cancelled".into());
-        }
-        let temp = tempfile::tempdir().map_err(|e| e.to_string())?;
-        fs::write(temp.path().join("main.rs"), source).map_err(|e| e.to_string())?;
-        let mut command = process_command(&compiler.path);
-        command
-            .env_clear()
-            .env("RUSTUP_AUTO_INSTALL", "0")
-            .current_dir(temp.path())
-            .args([
-                "main.rs",
-                "--edition",
-                &edition,
-                "--target",
-                TARGET,
-                "-C",
-                "link-arg=--max-memory=67108864",
-                "-C",
-                "debuginfo=0",
-                "-o",
-                "main.wasm",
-            ]);
-        for name in ["SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR", "PATH"] {
-            if let Some(value) = std::env::var_os(name) {
-                command.env(name, value);
+            let temp = tempfile::tempdir().map_err(|e| e.to_string())?;
+            fs::write(temp.path().join("main.rs"), source).map_err(|e| e.to_string())?;
+            let mut command = process_command(&compiler.path);
+            command
+                .env_clear()
+                .env("RUSTUP_AUTO_INSTALL", "0")
+                .current_dir(temp.path())
+                .args([
+                    "main.rs",
+                    "--edition",
+                    &edition,
+                    "--target",
+                    TARGET,
+                    "--error-format=json",
+                    "-C",
+                    "link-arg=--max-memory=67108864",
+                    "-C",
+                    "debuginfo=0",
+                    "-o",
+                    "main.wasm",
+                ]);
+            for name in ["SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR", "PATH"] {
+                if let Some(value) = std::env::var_os(name) {
+                    command.env(name, value);
+                }
             }
-        }
-        run_process(
-            &mut command,
-            temp.path(),
-            &cancelled,
-            Duration::from_secs(45),
-        )?;
-        let bytes = bounded_file(&temp.path().join("main.wasm"), MAX_WASM)?;
-        Ok(RustRunnerOutput {
-            wasm: STANDARD.encode(bytes),
-            version: compiler.version,
-        })
-    })
+            run_process(
+                &mut command,
+                temp.path(),
+                &cancelled,
+                Duration::from_secs(45),
+            )
+            .map_err(compiler_error)?;
+            let bytes = bounded_file(&temp.path().join("main.wasm"), MAX_WASM)?;
+            Ok(RustRunnerOutput {
+                wasm: STANDARD.encode(bytes),
+                version: compiler.version,
+            })
+        },
+    )
     .await
-    .map_err(|e| e.to_string())
+    .map_err(|e| RustRunnerError::from(e.to_string()))
     .and_then(|result| result);
     if let Ok(mut requests) = state.requests.lock() {
         requests.remove(&run_id);
@@ -550,6 +668,97 @@ pub(crate) fn rust_runner_cancel(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn compiler_diagnostics_preserve_primary_source_spans_and_human_output() {
+        let stderr = r#"{"$message_type":"diagnostic","message":"mismatched types","level":"error","spans":[{"file_name":"other.rs","is_primary":true,"line_start":2,"column_start":1,"line_end":2,"column_end":2},{"file_name":"main.rs","is_primary":false,"line_start":3,"column_start":1,"line_end":3,"column_end":2},{"file_name":"main.rs","is_primary":true,"line_start":4,"column_start":7,"line_end":4,"column_end":12,"label":"expected i32"}],"rendered":"error: mismatched types\n"}
+{"$message_type":"diagnostic","message":"aborting due to previous error","level":"error","spans":[],"rendered":"error: aborting due to previous error\n"}
+{"$message_type":"diagnostic","message":"unused value","level":"warning","spans":[{"file_name":"main.rs","is_primary":true,"line_start":1,"column_start":1,"line_end":1,"column_end":2}],"rendered":"warning: unused value\n"}"#;
+        let RustRunnerError::Compiler {
+            message,
+            diagnostics,
+        } = compiler_error(format!("Rust failed: {stderr}"))
+        else {
+            panic!("expected structured compiler failure");
+        };
+        assert!(message.contains("error: mismatched types"));
+        assert!(message.contains("warning: unused value"));
+        assert_eq!(diagnostics.len(), 1);
+        let actual = serde_json::to_value(&diagnostics[0]).unwrap();
+        assert_eq!(
+            actual,
+            serde_json::json!({"message":"mismatched types: expected i32","line":4,"column":7,"endLine":4,"endColumn":12})
+        );
+    }
+
+    #[test]
+    fn compiler_diagnostics_keep_operational_errors_as_text() {
+        for message in ["Rust operation timed out", "Rust failed: linker missing"] {
+            let RustRunnerError::Message(actual) = compiler_error(message.to_owned()) else {
+                panic!("expected unchanged operational error");
+            };
+            assert_eq!(actual, message);
+        }
+    }
+
+    #[test]
+    fn rustc_json_identifies_error_after_unicode_and_missing_semicolon() {
+        let Some(home) = std::env::var_os("HOME") else {
+            return;
+        };
+        let Some(compiler) = find_compiler("stable", &PathBuf::from(home).join(".cargo")) else {
+            return;
+        };
+        let temp = tempfile::tempdir().unwrap();
+        for (source, expected_message, line, column) in [
+            (
+                "fn main() {\n    let x = 1\n    println!(\"{x}\");\n}\n",
+                "expected `;`",
+                2,
+                14,
+            ),
+            (
+                "fn main() {\n    let _ = \"한글🦀\"; let n: i32 = \"text\";\n}\n",
+                "mismatched types",
+                2,
+                33,
+            ),
+        ] {
+            fs::write(temp.path().join("main.rs"), source).unwrap();
+            let output = Command::new(&compiler.path)
+                .current_dir(temp.path())
+                .args([
+                    "main.rs",
+                    "--edition",
+                    "2024",
+                    "--target",
+                    TARGET,
+                    "--error-format=json",
+                    "-o",
+                    "main.wasm",
+                ])
+                .output()
+                .unwrap();
+            assert!(!output.status.success());
+            let stderr = String::from_utf8(output.stderr).unwrap();
+            let RustRunnerError::Compiler {
+                message,
+                diagnostics,
+            } = compiler_error(format!("Rust failed: {stderr}"))
+            else {
+                panic!("expected structured compiler failure");
+            };
+            assert!(message.contains(expected_message));
+            assert!(
+                diagnostics
+                    .iter()
+                    .any(|diagnostic| diagnostic.message.contains(expected_message)
+                        && diagnostic.line == line
+                        && diagnostic.column == column),
+                "{diagnostics:?}"
+            );
+        }
+    }
 
     #[test]
     fn only_stable_and_supported_exact_versions_are_accepted() {

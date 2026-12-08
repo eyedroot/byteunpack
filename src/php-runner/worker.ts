@@ -1,4 +1,5 @@
 import { PHP, loadPHPRuntime } from "@php-wasm/universal";
+import { phpFailure } from "./diagnostics";
 
 const MAX_STREAM_BYTES = 1024 * 1024;
 
@@ -29,7 +30,8 @@ self.onmessage = async (event: MessageEvent<{ loader: string; bytes: ArrayBuffer
     self.fetch = () => Promise.reject(new Error("Network access is disabled in PHP Runner."));
     Object.defineProperty(self, "WebSocket", { value: undefined });
     Object.defineProperty(self, "XMLHttpRequest", { value: undefined });
-    const code = input.trimStart().startsWith("<") ? input : `<?php\n${input}`;
+    const prependedOpeningTag = !input.trimStart().startsWith("<");
+    const code = prependedOpeningTag ? `<?php\n${input}` : input;
     const response = await php.runStream({ code });
     const [stdout, stderr, exitCode] = await Promise.all([
       readLimited(response.stdout),
@@ -38,9 +40,8 @@ self.onmessage = async (event: MessageEvent<{ loader: string; bytes: ArrayBuffer
     ]);
     const output = [stdout, stderr].filter(Boolean).join(stdout.endsWith("\n") ? "" : "\n");
     if (exitCode !== 0) {
-      self.postMessage({
-        error: output ? `PHP exited with status ${exitCode}.\n${output}` : `PHP exited with status ${exitCode}.`,
-      });
+      const failure = phpFailure(stdout, stderr, exitCode, prependedOpeningTag);
+      self.postMessage({ error: failure.message, diagnostics: failure.diagnostics });
       return;
     }
     self.postMessage({ output });

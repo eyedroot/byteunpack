@@ -111,3 +111,63 @@ test("Rust Runner displays compiler errors and cancels an in-flight compile", as
     assert.doesNotMatch(await page.locator(".output-pane").innerText(), /Rust WASM fixture/);
   });
 });
+
+test("Rust Runner marks compiler spans using Unicode columns and colors functions, methods, and macros", async () => {
+  await withApp(async ({ page, bridge }) => {
+    bridge.rustRunnerStatus = () => ({ version: "1.100.1", canInstall: true });
+    const incorrect = '    let _ = "한글🦀"; let total: i32 = "twenty-eight";';
+    const span = '"twenty-eight"';
+    const message = "mismatched types: expected i32, found &str";
+    bridge.rustRunnerCompile = ({ source }) => {
+      const line = source.split("\n")[4];
+      const column = Array.from(line.slice(0, line.indexOf(span))).length + 1;
+      throw {
+        message,
+        diagnostics: [{ message, line: 5, column, endLine: 5, endColumn: column + span.length }],
+      };
+    };
+
+    await page.getByRole("button", { name: "Rust Runner", exact: true }).click();
+    const input = page.getByRole("textbox", { name: "Input", exact: true });
+    await input.fill([
+      "fn sum_values(values: &[i32]) -> i32 {",
+      "    values.iter().sum()",
+      "}",
+      "fn main() {",
+      incorrect,
+      "    let count = sum_values(&[3, 5, 8, 12]);",
+      '    println!("{count}");',
+      "}",
+    ].join("\n"));
+    await page.locator(".run-button").click();
+    const mark = page.locator(".input-pane .cm-lintRange-error");
+    const marker = page.locator(".input-pane .cm-lint-marker-error");
+    await mark.waitFor();
+    assert.equal(await mark.textContent(), span);
+    await marker.hover();
+    await page.locator(".cm-tooltip").filter({ hasText: message }).waitFor();
+    assert.equal(await mark.textContent(), span);
+
+    const colors = await input.evaluate((editor) => {
+      const tokenColor = (token, index) => {
+        const spans = Array.from(editor.children[index].querySelectorAll("span"));
+        const span = spans.find((node) => node.textContent === token);
+        return span ? getComputedStyle(span).color : null;
+      };
+      return [tokenColor("sum_values", 5), tokenColor("iter", 1), tokenColor("println", 6)];
+    });
+    assert.ok(colors.every(Boolean));
+    assert.equal(new Set(colors).size, 3);
+
+    await page.getByRole("combobox", { name: "Rust edition" }).selectOption("2021");
+    await marker.waitFor({ state: "hidden" });
+    await page.getByRole("alert").waitFor({ state: "hidden" });
+
+    await page.getByRole("combobox", { name: "Editor layout" }).selectOption("single");
+    await page.locator(".single-pane-tabs").getByRole("button", { name: "Output", exact: true }).click();
+    await input.waitFor({ state: "hidden" });
+    await page.locator(".run-button").click();
+    await input.waitFor();
+    await marker.waitFor();
+  });
+});

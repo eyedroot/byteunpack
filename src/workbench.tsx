@@ -12,6 +12,7 @@ import { ToolIcon } from "./tool-icon";
 import { ColorPreview } from "./color-preview";
 import { editorSearchKeys } from "./editor-search";
 import { editorLanguage } from "./editor-language";
+import { runnerEditorExtensions } from "./runner-editor";
 import type { ShortcutAction } from "./shortcuts";
 import { ToolOptions } from "./tool-options";
 import { Button, IconButton, SegmentedControl } from "./design-system/components";
@@ -59,6 +60,7 @@ type WorkbenchProps = {
 
 export const maxAutoRunCharacters = 100_000;
 const textEditorExtensions = [EditorView.lineWrapping, editorSearchKeys];
+const noRunnerDiagnostics = [] as const;
 const outputAccessibility = EditorView.contentAttributes.of({ "aria-label": "Output", tabindex: "0" });
 const textOutputExtensions = [...textEditorExtensions, outputAccessibility];
 const outputEditorSetup = {
@@ -167,7 +169,8 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
   const imageType = ["base64-image", "qr"].includes(selected.id)
     ? /^data:image\/(png|jpeg|gif|webp);base64,/.exec(output)?.[1]
     : undefined;
-  const language = [...editorLanguage(selectedId, mode, "input"), ...textEditorExtensions];
+  const runner = selectedId === "php-runner" || selectedId === "rust-runner";
+  const language = [...editorLanguage(selectedId, mode, "input", input), ...textEditorExtensions];
   const inputSessionKey = `${groupId}/${activeId}/${selectedId}/input`;
   const changedSessionKey = `${groupId}/${activeId}/${selectedId}/changed`;
   const applyInput = (value: string) => editTab(activeId, { input: value });
@@ -424,8 +427,10 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
               value={input}
               height="100%"
               theme={editorThemes[theme]}
+              diagnostics={runner ? (tab.diagnostics ?? noRunnerDiagnostics) : undefined}
               extensions={[
                 ...language,
+                ...(runner ? [runnerEditorExtensions] : []),
                 ...(diffLines && !modified
                   ? diffLineDecorations(diffLines.original, "removed")
                   : []),

@@ -1,4 +1,5 @@
 import { sha256 } from "@noble/hashes/sha2.js";
+import { RunnerExecutionError, type RunnerDiagnostic } from "../runner-diagnostics";
 
 import type { PhpRunnerVersion } from "./versions";
 export type { PhpRunnerVersion } from "./versions";
@@ -141,9 +142,9 @@ function execute(loader: string, bytes: ArrayBuffer, input: string, signal?: Abo
       reject(new Error("PHP exceeded the 10-second execution limit."));
     }, EXECUTION_TIMEOUT);
     signal?.addEventListener("abort", cancel, { once: true });
-    worker.onmessage = (event: MessageEvent<{ output?: string; error?: string }>) => {
+    worker.onmessage = (event: MessageEvent<{ output?: string; error?: string; diagnostics?: RunnerDiagnostic[] }>) => {
       finish();
-      if (event.data.error) reject(new Error(event.data.error));
+      if (event.data.error) reject(new RunnerExecutionError(event.data.error, event.data.diagnostics ?? []));
       else resolve(event.data.output ?? "");
     };
     worker.onerror = (event) => {
