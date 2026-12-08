@@ -2,7 +2,7 @@
 
 [English](../../README.md) · **한국어** · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Português (Brasil)](README.pt-BR.md)
 
-macOS에서 오프라인으로 쓰는 개발 도구입니다. 데이터를 붙여넣어 포맷을 정리하거나, 토큰과 URL의 내용을 살펴보거나, 다른 형식으로 변환할 수 있습니다. Tauri 2 데스크톱 앱과 CLI가 같은 Rust 코어를 사용합니다.
+ByteUnpack은 macOS용 오픈소스 개발 도구입니다. JSON·SQL을 포맷하고 Base64를 디코딩하거나 JWT를 검사할 수 있습니다. PHP와 Rust 코드도 같은 앱에서 로컬로 실행할 수 있습니다.
 
 ![JSON 원본과 포맷 결과를 나란히 보여주는 ByteUnpack 화면](../screenshots/byteunpack-json.jpg)
 
@@ -13,6 +13,13 @@ macOS에서 오프라인으로 쓰는 개발 도구입니다. 데이터를 붙�
 [ByteUnpack 0.1.4 Apple Silicon용 다운로드](https://github.com/eyedroot/byteunpack/releases/download/v0.1.4/ByteUnpack-0.1.4-macOS-arm64.zip) · [릴리스 노트와 체크섬](https://github.com/eyedroot/byteunpack/releases/tag/v0.1.4)
 
 macOS 14 이상에서 실행할 수 있습니다. ZIP을 풀고 `ByteUnpack.app`을 응용 프로그램 폴더로 옮긴 뒤 실행하세요. 앱은 Developer ID Application으로 서명했으며 Apple 공증 티켓을 포함합니다. 0.1.2부터는 앱의 업데이트 팝업에서 다운로드하고 설치할 수 있습니다.
+
+## PHP와 Rust 실행
+
+사이드바의 **Run Code**에서 기본 샘플을 실행하거나 직접 작성한 코드를 붙여넣을 수 있습니다. 두 Runner는 문법 강조를 지원하며 코드를 WebAssembly로 로컬에서 실행합니다.
+
+- **PHP Runner**에는 PHP 8.6.0과 8.5가 포함됩니다. PHP 8.4부터 7.4까지는 처음 실행할 때 내려받은 뒤 오프라인으로 사용할 수 있습니다.
+- **Rust Runner**는 단일 Rust 파일을 컴파일해 실행합니다. 기본값은 **Stable**이고 탭별로 정확한 버전을 고정할 수 있습니다. 필요한 도구가 없으면 **Install & Run**으로 설치하고 이어서 실행합니다.
 
 ## 테마
 
@@ -35,8 +42,6 @@ macOS 14 이상에서 실행할 수 있습니다. ZIP을 풀고 `ByteUnpack.app`
 `⌘T`로 새 탭을 열고, 탭 이름을 더블클릭해 바꿀 수 있습니다. **Compare tabs**를 열면 양쪽에서 원하는 탭의 입력 원본이나 실행 결과를 고를 수 있습니다. **Swap**은 비교 순서를 바꾸고 **Show diff**는 달라진 줄을 보여줍니다. 열린 탭과 내용은 이 컴퓨터에 저장되며 앱을 다시 열 때 복원됩니다. 메인 창의 크기와 최대화·전체 화면 상태도 복원합니다. 자동 저장과 복원을 끄려면 **Settings → General → Restore tabs on launch**를 해제하세요.
 
 메뉴 막대의 **Quick Panel**에서는 붙여넣은 텍스트를 자동으로 감지하거나 도구를 직접 고를 수 있습니다. 다른 앱에서 바로 열려면 **Settings → General → Open Quick Panel with ⌘C twice**를 켜고 macOS의 입력 모니터링을 허용하세요. 텍스트를 선택한 뒤 **⌘**를 누른 채 **C**를 두 번 누르면 됩니다.
-
-**PHP Runner**에서 버전을 선택하고 **Run**을 누르면 PHP 코드가 이 컴퓨터에서 실행됩니다. PHP 8.6.0과 8.5는 앱에 포함되며, 8.4부터 7.4까지는 처음 실행할 때 내려받은 뒤 오프라인으로 사용할 수 있습니다.
 
 ![Before와 After 탭의 JSON 결과와 변경 줄을 나란히 보는 화면](../screenshots/byteunpack-comparison.jpg)
 

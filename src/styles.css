@@ -114,15 +114,8 @@ textarea,
 }
 
 .brand-mark {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--radius-sm);
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-size: 21px;
-  line-height: 1;
+  flex: none;
+  object-fit: contain;
 }
 
 .title-actions {

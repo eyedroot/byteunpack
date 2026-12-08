@@ -700,9 +700,7 @@ function App() {
             className="brand"
             data-tauri-drag-region={isMac ? undefined : "deep"}
           >
-            <span className="brand-mark" aria-hidden="true">
-              ⌁
-            </span>
+            <img className="brand-mark" src="/update-icon.png" alt="" width={24} height={24} draggable={false} />
             <span>ByteUnpack</span>
           </div>
         </div>
