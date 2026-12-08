@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { EditorView } from "@codemirror/view";
 import { Check, ChevronRight, ClipboardPaste, Copy, Play, X } from "lucide-react";
@@ -15,6 +15,7 @@ import { editorLanguage } from "./editor-language";
 import type { ShortcutAction } from "./shortcuts";
 import { ToolOptions } from "./tool-options";
 import { Button, IconButton, SegmentedControl } from "./design-system/components";
+import { checkRust } from "./rust-runner/runtime";
 import type { WorkspaceTab, WorkspaceGroup, useWorkspaceTabs } from "./workspace-tabs";
 
 export type PaneView = "input" | "output" | "both";
@@ -30,12 +31,17 @@ type WorkbenchProps = {
     visiblePane: "input" | "output";
     paneRatios: Record<string, number>;
     editTab: (id: string, patch: Partial<WorkspaceTab>) => void;
-    runManually: (id: string, groupId: string) => Promise<void>;
+    runManually: (id: string, groupId: string, installRust?: boolean) => Promise<void>;
     pasteTab: (id: string, groupId: string) => Promise<void>;
     copyTab: (tab: WorkspaceTab) => Promise<void>;
     saveTab: (tab: WorkspaceTab) => Promise<void>;
     savedTab: string | null;
     copiedTab: string | null;
+    phpStatus: Record<string, string>;
+    cancelPhp: (id: string) => void;
+    rustStatus: Record<string, string>;
+    rustVersions: Record<string, string>;
+    cancelRust: (id: string) => void;
     setSuggestions: React.Dispatch<React.SetStateAction<{tabId: string; toolIds: string[]} | null>>;
     addTab: TabActions["addTab"];
     revealPane: (id: string, groupId: string, pane: "input" | "output") => void;
@@ -70,11 +76,32 @@ const previewHeader = `<!doctype html><meta charset="utf-8">
 
 export function Workbench({ tab, groupId, context }: WorkbenchProps) {
   const {
-    groups, groupViews, layout, visiblePane, paneRatios, editTab, runManually,
+    groups, groupViews, layout, visiblePane, paneRatios, editTab, runManually, phpStatus, cancelPhp,
+    rustStatus, rustVersions, cancelRust,
     pasteTab, copyTab, saveTab, savedTab, copiedTab, setSuggestions, addTab,
     revealPane, switchTool, hint, setGroupViews, setVisiblePane, changeLayout,
     suggestions, editorSessions, theme, setPaneRatios,
   } = context;
+
+  const [rustAvailability, setRustAvailability] = useState<{
+    selection: string;
+    version: string | null;
+    canInstall: boolean;
+    error?: string;
+  } | null>(null);
+  const isRust = tab.toolId === "rust-runner";
+  const rustVersionValid = tab.mode === "stable" || /^1\.(?:8[5-9]|9\d|[1-9]\d{2,})\.\d+$/.test(tab.mode);
+  const rustBusy = rustStatus[tab.id];
+  useEffect(() => {
+    if (!isRust || !rustVersionValid || rustBusy) return;
+    let active = true;
+    setRustAvailability(null);
+    void checkRust(tab.mode).then(
+      (status) => { if (active) setRustAvailability({ selection: tab.mode, ...status }); },
+      (reason) => { if (active) setRustAvailability({ selection: tab.mode, version: null, canInstall: false, error: String(reason) }); },
+    );
+    return () => { active = false; };
+  }, [isRust, rustVersionValid, rustBusy, tab.mode]);
 
   function moveSplit(
     event: React.PointerEvent<HTMLDivElement>,
@@ -151,7 +178,12 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
         ? { mode: value, parameters: {} }
         : { mode: value },
     );
-  const run = () => runManually(activeId, groupId);
+  const rustReady = rustAvailability?.selection === mode ? rustAvailability : null;
+  const installRust = isRust && rustReady !== null && !rustReady.version && rustReady.canInstall;
+  const displayedRustVersion = tab.outputMode === mode
+    ? rustVersions[activeId] ?? rustReady?.version
+    : rustReady?.version;
+  const run = () => runManually(activeId, groupId, installRust);
   const paste = () => pasteTab(activeId, groupId);
   const copy = () => copyTab(tab);
   const save = () => saveTab(tab);
@@ -196,22 +228,66 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
               Modified
             </span>
           )}
+          {selectedId === "php-runner" && phpStatus[activeId] && (
+            <span role="status">{phpStatus[activeId]} PHP…</span>
+          )}
+          {selectedId === "php-runner" && phpStatus[activeId] && (
+            <Button onClick={() => cancelPhp(activeId)}>Cancel</Button>
+          )}
+          {isRust && rustBusy && <span role="status">{rustBusy} Rust…</span>}
+          {isRust && rustBusy && <Button onClick={() => cancelRust(activeId)}>Cancel</Button>}
           <Button
             variant="primary"
             className="run-button"
+            disabled={(selectedId === "php-runner" && !!phpStatus[activeId]) ||
+              (isRust && (!!rustBusy || !rustVersionValid || !rustReady || (!rustReady.version && !rustReady.canInstall)))}
             onClick={() => void run()}
           >
             <Play size={13} fill="currentColor" />
-            {generating ? "Generate" : "Run"}
-            {hint("runTool") && <kbd>{hint("runTool")}</kbd>}
+            {installRust ? "Install & Run" : generating ? "Generate" : "Run"}
+            {!installRust && hint("runTool") && <kbd>{hint("runTool")}</kbd>}
           </Button>
         </div>
       </header>
       <div className="toolbar">
-        {selected.modes.length > 5 ? (
+        {isRust ? (
+          <>
+            <select
+              className="mode-select"
+              aria-label="Rust version"
+              value={mode === "stable" ? "stable" : "specific"}
+              onChange={(event) => changeMode(event.target.value === "stable" ? "stable" : "1.85.1")}
+            >
+              <option value="stable">Stable</option>
+              <option value="specific">Specific version</option>
+            </select>
+            {mode !== "stable" && (
+              <input
+                className="mode-select rust-version-input"
+                aria-label="Rust version number"
+                placeholder="1.85.1"
+                value={mode}
+                onChange={(event) => changeMode(event.target.value)}
+              />
+            )}
+            <select
+              className="mode-select"
+              aria-label="Rust edition"
+              value={String(parameters.edition ?? "2024")}
+              onChange={(event) => editTab(activeId, { parameters: { ...parameters, edition: event.target.value } })}
+            >
+              <option value="2024">Edition 2024</option>
+              <option value="2021">Edition 2021</option>
+            </select>
+            {displayedRustVersion && <span className="rust-toolchain-status" role="status">Rust {displayedRustVersion}</span>}
+            {installRust && <span className="rust-toolchain-status" role="status">Downloads Rust for ByteUnpack</span>}
+            {!rustVersionValid && <span className="rust-toolchain-status" role="status">Enter a version from 1.85.0 onward</span>}
+            {rustReady?.error && <span className="rust-toolchain-status" role="status">{rustReady.error}</span>}
+          </>
+        ) : selected.modes.length > 5 ? (
           <select
             className="mode-select"
-            aria-label="Operation"
+            aria-label={selectedId === "php-runner" ? "PHP version" : "Operation"}
             value={mode}
             onChange={(event) => changeMode(event.target.value)}
           >
@@ -517,7 +593,7 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
         />
       )}
       {error && (
-        <div className="error" role="alert">
+        <div className={isRust ? "error error--compiler" : "error"} role="alert">
           {error}
         </div>
       )}

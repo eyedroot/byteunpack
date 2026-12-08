@@ -23,6 +23,57 @@ async function replaceInput(group, value) {
   await group.locator(".input-pane [contenteditable=true]").fill(value);
 }
 
+test("Quick Panel routes captured text through auto detection and lets the user choose a tool", async () => {
+  await withApp(async ({ context, url, bridge }) => {
+    const source = '{"project":"ByteUnpack","enabled":true}';
+    bridge.quickPanelInput = source;
+    const panel = await context.newPage();
+    await panel.goto(url + "/#quick-panel");
+    const chooser = panel.getByRole("combobox", { name: "Tool", exact: true });
+    await chooser.getByRole("option", { name: "Auto detect · JSON" }).waitFor({ state: "attached" });
+    const input = panel.getByRole("textbox", { name: "Quick Panel input" });
+    const output = panel.locator(".quick-output-pane .cm-content");
+    await output.filter({ hasText: '"project": "ByteUnpack"' }).waitFor();
+    assert.equal(await input.innerText(), source);
+    await panel.getByRole("button", { name: "Copy", exact: true }).click();
+    assert.deepEqual(JSON.parse(bridge.clipboard), JSON.parse(source));
+    assert.equal(bridge.workspaceTabs.size, 0);
+
+    bridge.quickPanelInput = "aGVsbG8=";
+    await panel.evaluate(() => window.dispatchEvent(new CustomEvent("fixture-event", {
+      detail: { event: "quick-panel-input" },
+    })));
+    await panel.getByText("Choose a tool above to process this text").waitFor();
+    await chooser.selectOption("base64");
+    await panel.getByRole("combobox", { name: "Operation" }).selectOption("decode");
+    await output.filter({ hasText: "hello" }).waitFor();
+    assert.equal(await input.innerText(), "aGVsbG8=");
+    await panel.keyboard.press("Escape");
+    assert.ok(bridge.calls.some(({ command }) => command === "hide_quick_panel"));
+  });
+});
+
+test("Quick Panel shortcut is opt-in and the panel opens without Input Monitoring", async () => {
+  await withApp(async ({ context, url, bridge }) => {
+    const settings = await context.newPage();
+    await settings.goto(url + "/#settings");
+    await settings.getByRole("button", { name: "General", exact: true }).click();
+    const shortcut = settings.getByRole("checkbox", { name: /Open Quick Panel with/ });
+    await shortcut.waitFor();
+    assert.equal(await shortcut.isChecked(), false);
+    await shortcut.check();
+    await settings.getByText(/Input Monitoring/, { exact: false }).waitFor();
+    assert.equal(bridge.quickPanelShortcut.listening, false);
+    const [panel] = await Promise.all([
+      context.waitForEvent("page"),
+      settings.getByRole("button", { name: "Open Quick Panel" }).click(),
+    ]);
+    await panel.getByRole("textbox", { name: "Quick Panel input" }).waitFor();
+    await shortcut.uncheck();
+    assert.equal(bridge.quickPanelShortcut.enabled, false);
+  });
+});
+
 test("Color paints the converted swatch and still copies the JSON result", async () => {
   await withApp(async ({ page, bridge }) => {
     await page.getByRole("button", { name: "Color", exact: true }).click();
@@ -1336,6 +1387,28 @@ test("Cmd+E selects the previous tab by recent use and searches across split gro
       ),
       true,
     );
+  });
+});
+
+test("code runners follow Format and share their language icon across views", async () => {
+  await withApp(async ({ page }) => {
+    const sidebar = page.getByRole("complementary", { name: "Tools" });
+    assert.deepEqual((await sidebar.locator(".group-name").allTextContents()).slice(0, 3),
+      ["Format", "Run Code", "Convert"]);
+    const runners = sidebar.locator(".tool-group").filter({
+      has: page.getByText("Run Code", { exact: true }),
+    });
+    const php = runners.getByRole("button", { name: "PHP Runner", exact: true });
+    const sidebarIcon = php.locator("img");
+    await sidebarIcon.waitFor();
+    const source = await sidebarIcon.getAttribute("src");
+    assert.ok(await sidebarIcon.evaluate((img) => img.complete && img.naturalWidth > 0));
+    await php.click();
+    const tabIcon = page.getByRole("tab", { name: "Tab 1", exact: true })
+      .locator('[data-tool-icon="php-runner"] img');
+    const headingIcon = page.locator('.workbench-heading [data-tool-icon="php-runner"] img');
+    assert.equal(await tabIcon.getAttribute("src"), source);
+    assert.equal(await headingIcon.getAttribute("src"), source);
   });
 });
 

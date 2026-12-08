@@ -7,6 +7,7 @@ import {
   type ShortcutBindings,
 } from "./shortcuts";
 import { ShortcutSettings } from "./shortcut-settings";
+import { QuickPanelSettings } from "./quick-panel-settings";
 import "./preferences.css";
 import { ThemePreview } from "./theme-preview";
 import { version as APP_VERSION } from "../package.json";
@@ -617,6 +618,7 @@ export function PreferencesWindow() {
               aria-labelledby="behavior-title"
             >
               <h2 id="behavior-title">Behavior</h2>
+              <QuickPanelSettings />
               <label className="preferences-row">
                 <span>
                   <strong>Run automatically</strong>

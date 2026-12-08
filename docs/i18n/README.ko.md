@@ -10,7 +10,7 @@ macOS에서 오프라인으로 쓰는 개발 도구입니다. 데이터를 붙�
 
 ## macOS 다운로드
 
-[ByteUnpack 0.1.3 Apple Silicon용 다운로드](https://github.com/eyedroot/byteunpack/releases/download/v0.1.3/ByteUnpack-0.1.3-macOS-arm64.zip) · [릴리스 노트와 체크섬](https://github.com/eyedroot/byteunpack/releases/tag/v0.1.3)
+[ByteUnpack 0.1.4 Apple Silicon용 다운로드](https://github.com/eyedroot/byteunpack/releases/download/v0.1.4/ByteUnpack-0.1.4-macOS-arm64.zip) · [릴리스 노트와 체크섬](https://github.com/eyedroot/byteunpack/releases/tag/v0.1.4)
 
 macOS 14 이상에서 실행할 수 있습니다. ZIP을 풀고 `ByteUnpack.app`을 응용 프로그램 폴더로 옮긴 뒤 실행하세요. 앱은 Developer ID Application으로 서명했으며 Apple 공증 티켓을 포함합니다. 0.1.2부터는 앱의 업데이트 팝업에서 다운로드하고 설치할 수 있습니다.
 
@@ -33,6 +33,10 @@ macOS 14 이상에서 실행할 수 있습니다. ZIP을 풀고 `ByteUnpack.app`
 ## 탭 비교
 
 `⌘T`로 새 탭을 열고, 탭 이름을 더블클릭해 바꿀 수 있습니다. **Compare tabs**를 열면 양쪽에서 원하는 탭의 입력 원본이나 실행 결과를 고를 수 있습니다. **Swap**은 비교 순서를 바꾸고 **Show diff**는 달라진 줄을 보여줍니다. 열린 탭과 내용은 이 컴퓨터에 저장되며 앱을 다시 열 때 복원됩니다. 메인 창의 크기와 최대화·전체 화면 상태도 복원합니다. 자동 저장과 복원을 끄려면 **Settings → General → Restore tabs on launch**를 해제하세요.
+
+메뉴 막대의 **Quick Panel**에서는 붙여넣은 텍스트를 자동으로 감지하거나 도구를 직접 고를 수 있습니다. 다른 앱에서 바로 열려면 **Settings → General → Open Quick Panel with ⌘C twice**를 켜고 macOS의 입력 모니터링을 허용하세요. 텍스트를 선택한 뒤 **⌘**를 누른 채 **C**를 두 번 누르면 됩니다.
+
+**PHP Runner**에서 버전을 선택하고 **Run**을 누르면 PHP 코드가 이 컴퓨터에서 실행됩니다. PHP 8.6.0과 8.5는 앱에 포함되며, 8.4부터 7.4까지는 처음 실행할 때 내려받은 뒤 오프라인으로 사용할 수 있습니다.
 
 ![Before와 After 탭의 JSON 결과와 변경 줄을 나란히 보는 화면](../screenshots/byteunpack-comparison.jpg)
 

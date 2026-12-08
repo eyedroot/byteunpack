@@ -14,6 +14,8 @@ export function AutoRunTab({
   useEffect(() => {
     if (
       !enabled ||
+      tab.toolId === "php-runner" ||
+      tab.toolId === "rust-runner" ||
       tab.unloaded ||
       tab.manualRunRequired ||
       (!tab.modified && tab.output !== undefined) ||

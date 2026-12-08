@@ -48,3 +48,15 @@ node verification/workspace-webkit-benchmark.cjs
 The SQLite benchmark uses temporary databases and four tabs per scenario. It measures metadata reads, one-tab reads and writes, and a full-workspace JSON baseline with a warm OS cache. The JSON file writes omit filesystem sync. The WebKit benchmark measures the time until the tab list and the first lines of the input and output editors are visible, using a simulated Tauri bridge and multiline log text. It accepts a list of sizes in MiB as optional arguments.
 
 The [workspace schema](../src-tauri/src/workspace_schema.sql) stores the tab list, split groups and group membership separately from tab contents. The application saves a changed layout and changed bodies in one transaction. The workspace database is local and its text is stored unencrypted. JWT HMAC secret fields are excluded. Turning off tab restoration stops automatic saves and future restoration and retains the existing database.
+
+## PHP Runner
+
+The app bundles the Asyncify WASM binaries for PHP 8.6.0 and 8.5. It includes the small loaders for the other versions and downloads the matching WASM binaries from pinned package URLs on the first run. It verifies each binary against the SHA-256 digest of the installed upstream package and caches it locally. Snippets run in a fresh browser worker with network access disabled, a 10-second execution limit and bounded output.
+
+The PHP 8.6.0 runner is compiled from the exact `php-8.6.0` source tag. The first development build needs a running Docker engine, Git, `make`, Node and network access. `npm run prepare:php` builds missing 8.6.0 artifacts under `.tools/php-wasm/8.6.0` using the pinned [Playground compilation recipe](https://developer.wordpress.org/playground/developers/architecture/wasm-php-compiling/), then stages the shipped assets. Use `npm run build:php86` to rebuild them explicitly. Users of the bundled app can run the included versions immediately without a local PHP or Docker installation.
+
+The version-matrix test runs all eight real WebAssembly runtimes in WebKit. The fixture serves optional binaries from the locked packages and checks that cached binaries still run when further downloads are blocked. The PHP.wasm license notice is included with the generated runtime assets. The build inputs are pinned in `package-lock.json` and `scripts/build-php-86.sh`.
+
+## Rust Runner
+
+`verification/rust-runner.cjs` runs a WASI command module in the production worker and tests the install request, edition, cancellation, and version pins with a simulated Tauri bridge. The native app uses `rustc --target wasm32-wasip1` for a single source file. On a fresh app data directory, pin an uninstalled Rust version and click **Install & Run** to exercise the official download, compilation, and local execution together. This installs into ByteUnpack’s app data directory. The execution worker exposes standard output and standard error with no host filesystem or network, while the native compiler runs with the user’s filesystem permissions.

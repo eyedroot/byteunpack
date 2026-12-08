@@ -1,4 +1,5 @@
 import type { Parameters } from "./tool-options";
+import { runnerSamples } from "./runner-samples";
 
 export type WorkspaceTab = {
   id: string;
@@ -92,13 +93,18 @@ type Action =
       patch: Partial<Omit<WorkspaceTab, "id" | "name">>;
     };
 
-function createTab(number: number, toolId: string, mode: string): WorkspaceTab {
+function createTab(
+  number: number,
+  toolId: string,
+  mode: string,
+  input = runnerSamples[toolId] ?? "",
+): WorkspaceTab {
   return {
     id: `tab-${number}`,
     name: `Tab ${number}`,
     toolId,
     mode,
-    input: "",
+    input,
     secondary: "",
     parameters: {},
     error: "",
@@ -133,10 +139,7 @@ export function workspaceTabsReducer(
         ),
       };
     case "add": {
-      const tab = {
-        ...createTab(state.nextNumber, action.toolId, action.mode),
-        input: action.initialInput ?? "",
-      };
+      const tab = createTab(state.nextNumber, action.toolId, action.mode, action.initialInput);
       const groupId = action.groupId ?? state.activeGroupId;
       if (!state.groups.some((group) => group.id === groupId)) return state;
       return {
@@ -391,7 +394,7 @@ export function workspaceTabsReducer(
           };
           const next = drafts[action.toolId] ?? {
             mode: action.defaultMode,
-            input: "",
+            input: runnerSamples[action.toolId] ?? "",
             secondary: "",
             parameters: {},
             output: undefined,

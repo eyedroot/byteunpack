@@ -46,11 +46,15 @@ import {
   FileImage,
   Terminal,
   FileType2,
+  FileTerminal,
+  Cpu,
   type LucideIcon,
 } from "lucide-react";
 
+import { phpRunnerVersionLabel, phpRunnerVersions } from "./php-runner/versions";
+
 type Group =
-  "Format" | "Convert" | "Encode & decode" | "Inspect" | "Generate" | "Code";
+  "Format" | "Run Code" | "Convert" | "Encode & decode" | "Inspect" | "Generate" | "Code";
 type Mode = { value: string; label: string };
 
 export type Tool = {
@@ -211,6 +215,26 @@ export const tools: Tool[] = [
       mode("dedupe", "Dedupe"),
       mode("sort-dedupe", "Sort & dedupe"),
     ],
+  ),
+
+  tool(
+    "php-runner",
+    "PHP Runner",
+    "Run PHP code locally",
+    "Run Code",
+    FileTerminal,
+    "Enter PHP code",
+    phpRunnerVersions.map((version) => mode(version, phpRunnerVersionLabel(version))),
+  ),
+
+  tool(
+    "rust-runner",
+    "Rust Runner",
+    "Compile and run Rust code locally",
+    "Run Code",
+    Cpu,
+    "Enter Rust code",
+    [mode("stable", "Stable")],
   ),
 
   tool(

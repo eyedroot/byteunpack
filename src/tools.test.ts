@@ -16,10 +16,22 @@ describe("clipboard suggestions", () => {
 });
 
 describe("tool catalog", () => {
-  it("has 47 unique entries with at least one operation each", () => {
-    expect(new Set(tools.map((tool) => tool.id)).size).toBe(47);
-    expect(tools).toHaveLength(47);
+  it("has 49 unique entries with at least one operation each", () => {
+    expect(new Set(tools.map((tool) => tool.id)).size).toBe(49);
+    expect(tools).toHaveLength(49);
     expect(tools.every((tool) => tool.modes.length > 0)).toBe(true);
+  });
+
+  it("places Rust Runner after PHP Runner with Stable selected by default", () => {
+    const phpIndex = tools.findIndex(({ id }) => id === "php-runner");
+    expect(tools[phpIndex + 1]).toMatchObject({
+      id: "rust-runner", group: "Run Code", modes: [{ value: "stable", label: "Stable" }],
+    });
+  });
+
+  it("offers PHP runner versions in descending order", () => {
+    expect(tools.find((tool) => tool.id === "php-runner")?.modes.map(({ value }) => value))
+      .toEqual(["8.6.0", "8.5", "8.4", "8.3", "8.2", "8.1", "8.0", "7.4"]);
   });
 
   it("assigns a distinct icon to every tool", () => {

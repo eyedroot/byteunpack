@@ -49,6 +49,30 @@ describe("workspace tabs", () => {
     expect(state.activeId).toBe("tab-2");
   });
 
+  it.each([
+    ["php-runner", "8.6.0", "<?php"],
+    ["rust-runner", "stable", "fn main()"],
+  ])("loads a sample only for fresh %s inputs", (toolId, mode, start) => {
+    const initial = initialWorkspaceTabs();
+    const added = workspaceTabsReducer(initial, { type: "add", toolId, mode });
+    const switchToRunner = { type: "switchTool", id: "tab-1", toolId, defaultMode: mode } as const;
+    const switched = workspaceTabsReducer(initial, switchToRunner);
+    const sample = switched.tabs[0].input;
+    expect(sample.startsWith(start)).toBe(true);
+    expect(added.tabs[1].input).toBe(sample);
+
+    const supplied = workspaceTabsReducer(initial, { type: "add", toolId, mode, initialInput: "" });
+    expect(supplied.tabs[1].input).toBe("");
+
+    const cleared = workspaceTabsReducer(switched, {
+      type: "patch", id: "tab-1", patch: { input: "" },
+    });
+    const leftRunner = workspaceTabsReducer(cleared, {
+      type: "switchTool", id: "tab-1", toolId: "json", defaultMode: "format",
+    });
+    expect(workspaceTabsReducer(leftRunner, switchToRunner).tabs[0].input).toBe("");
+  });
+
   it("preserves independent data, options, results, and names while switching", () => {
     let state = initialWorkspaceTabs();
     state = workspaceTabsReducer(state, {

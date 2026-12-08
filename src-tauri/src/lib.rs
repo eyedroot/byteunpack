@@ -1,8 +1,12 @@
 mod drag;
 mod fonts;
 #[cfg(target_os = "macos")]
+mod quick_copy;
+mod quick_panel;
+#[cfg(target_os = "macos")]
 mod relaunch;
 mod release;
+mod rust_runner;
 mod shortcuts;
 mod tool_commands;
 mod updater;
@@ -33,6 +37,8 @@ pub fn run() {
     tauri::Builder::default()
         .manage(Mutex::new(ActivationShortcutState::default()))
         .manage(updater::UpdateState::default())
+        .manage(quick_panel::QuickPanelState::default())
+        .manage(rust_runner::RustRunnerState::default())
         .manage(workspace_ipc::WorkspaceDatabase::default())
         .manage(workspace_ipc::WorkspaceExit::default())
         .plugin(
@@ -64,14 +70,18 @@ pub fn run() {
             workspace_ipc::install_quit_menu(app.handle())?;
             #[cfg(target_os = "macos")]
             install_mouse_monitor();
+            #[cfg(target_os = "macos")]
+            quick_panel::restore_shortcut(app.handle());
             let open = MenuItem::with_id(app, "open", "Open ByteUnpack", true, None::<&str>)?;
+            let panel = MenuItem::with_id(app, "quick-panel", "Quick Panel", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit ByteUnpack", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &quit])?;
+            let menu = Menu::with_items(app, &[&open, &panel, &quit])?;
             let mut tray = TrayIconBuilder::new()
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "open" => show_main(app),
+                    "quick-panel" => quick_panel::show_from_menu(app),
                     "quit" => app.exit(0),
                     _ => {}
                 })
@@ -115,7 +125,7 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            if window.label() == "main" {
+            if matches!(window.label(), "main" | quick_panel::LABEL) {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                     api.prevent_close();
                     let _ = window.hide();
@@ -124,10 +134,18 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             run_tool,
+            rust_runner::rust_runner_status,
+            rust_runner::rust_runner_compile,
+            rust_runner::rust_runner_cancel,
             set_drag_regions,
             open_settings,
             check_for_updates,
             show_main_window,
+            quick_panel::open_quick_panel,
+            quick_panel::take_quick_panel_input,
+            quick_panel::hide_quick_panel,
+            quick_panel::quick_panel_shortcut_status,
+            quick_panel::set_quick_panel_shortcut,
             updater::download_update,
             updater::cancel_update,
             updater::install_update,

@@ -28,7 +28,12 @@ function runTool({ tool, input, options }) {
   });
 }
 
-async function withApp(test, { restoreWorkspace = false, workspaceLayout = null, workspaceTabs = [] } = {}) {
+async function withApp(test, {
+  restoreWorkspace = false,
+  workspaceLayout = null,
+  workspaceTabs = [],
+  phpRuntimeFixtures = false,
+} = {}) {
   const dist = path.join(root, "dist");
   const files = [
     "index.html",
@@ -55,6 +60,10 @@ async function withApp(test, { restoreWorkspace = false, workspaceLayout = null,
       workspaceLayout,
       workspaceTabs: new Map(workspaceTabs.map((tab) => [tab.id, tab])),
       update: { current: currentVersion, latest: null, updateAvailable: false },
+      quickPanelInput: null,
+      quickPanelShortcut: { supported: true, enabled: false, permitted: false, listening: false },
+      phpRuntimeRequests: [],
+      offlinePhpRuntimes: false,
     };
     const pageErrors = [];
     context.on("page", (page) =>
@@ -62,9 +71,28 @@ async function withApp(test, { restoreWorkspace = false, workspaceLayout = null,
     );
     await context.route("**/*", async (route) => {
       const resource = new URL(route.request().url());
+      if (phpRuntimeFixtures && resource.origin === "https://cdn.jsdelivr.net") {
+        const match = /^\/npm\/(@php-wasm\/web-\d-\d)@3\.1\.68\/(asyncify\/\d+_\d+_\d+\/php_\d_\d\.wasm)$/.exec(resource.pathname);
+        if (!match) return route.abort();
+        bridge.phpRuntimeRequests.push(resource.href);
+        if (bridge.offlinePhpRuntimes) return route.abort();
+        return route.fulfill({
+          path: path.join(root, "node_modules", match[1], match[2]),
+          contentType: "application/wasm",
+          headers: { "Access-Control-Allow-Origin": "*" },
+        });
+      }
       if (resource.origin !== url) return route.abort();
       const file =
         resource.pathname === "/" ? "index.html" : resource.pathname.slice(1);
+      if (phpRuntimeFixtures && /^php-runtimes\/(?:manifest\.json|[\d.]+\/(?:loader\.mjs|[\d_]+\/php_[\d_]+\.wasm))$/.test(file)) {
+        const contentType = {
+          ".json": "application/json",
+          ".mjs": "application/javascript",
+          ".wasm": "application/wasm",
+        }[path.extname(file)];
+        return route.fulfill({ path: path.join(dist, file), contentType });
+      }
       if (!resources.has(file)) return route.abort();
       const mime = {
         ".html": "text/html",
@@ -84,6 +112,14 @@ async function withApp(test, { restoreWorkspace = false, workspaceLayout = null,
         switch (command) {
           case "run_tool":
             return runTool(args);
+          case "rust_runner_status":
+            if (!bridge.rustRunnerStatus) throw new Error("Rust status fixture is not configured");
+            return bridge.rustRunnerStatus(args);
+          case "rust_runner_compile":
+            if (!bridge.rustRunnerCompile) throw new Error("Rust compiler fixture is not configured");
+            return bridge.rustRunnerCompile(args);
+          case "rust_runner_cancel":
+            return bridge.rustRunnerCancel?.(args);
           case "plugin:clipboard-manager|read_text":
             return bridge.readClipboard
               ? bridge.readClipboard()
@@ -103,6 +139,25 @@ async function withApp(test, { restoreWorkspace = false, workspaceLayout = null,
             await settings.bringToFront();
             return;
           }
+          case "open_quick_panel": {
+            const panel = context.pages().find((p) => p.url().endsWith("#quick-panel"))
+              ?? await context.newPage();
+            if (!panel.url().endsWith("#quick-panel")) await panel.goto(url + "/#quick-panel");
+            return;
+          }
+          case "take_quick_panel_input": {
+            const input = bridge.quickPanelInput;
+            bridge.quickPanelInput = null;
+            return input;
+          }
+          case "hide_quick_panel":
+            return;
+          case "quick_panel_shortcut_status":
+            return bridge.quickPanelShortcut;
+          case "set_quick_panel_shortcut":
+            bridge.quickPanelShortcut.enabled = args.enabled;
+            bridge.quickPanelShortcut.listening = args.enabled && bridge.quickPanelShortcut.permitted;
+            return bridge.quickPanelShortcut;
           case "set_drag_regions":
             return;
           case "set_activation_shortcut":

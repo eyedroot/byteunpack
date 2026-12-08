@@ -6,3 +6,6 @@ target/
 *.local
 
 /src-tauri/gen/schemas/
+
+# Generated PHP WASM runtime assets
+/public/php-runtimes/

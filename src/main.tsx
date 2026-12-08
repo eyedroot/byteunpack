@@ -1,3 +1,4 @@
+import { QuickPanel } from "./quick-panel";
 import React, {
   useCallback,
   useEffect,
@@ -279,7 +280,8 @@ function App() {
     [query],
   );
   const {
-    nextRunRequest, runSplitTab, copiedTab, setCopiedTab,
+    nextRunRequest, runSplitTab, copiedTab, setCopiedTab, phpStatus, cancelPhp,
+    rustStatus, rustVersions, cancelRust,
     savedTab, setSavedTab, copyTab, saveTab,
   } = useToolResults(currentTabs, patchTab);
 
@@ -294,13 +296,15 @@ function App() {
       >,
     ) => {
       invalidateInputRequest(id);
+      cancelPhp(id);
+      cancelRust(id);
       nextRunRequest(id);
       patchTab(id, { ...patch, modified: true, error: "" });
       setSavedTab((tab) => (tab === id ? null : tab));
       setCopiedTab((tab) => (tab === id ? null : tab));
       setSuggestions((current) => (current?.tabId === id ? null : current));
     },
-    [invalidateInputRequest, nextRunRequest, patchTab],
+    [cancelPhp, cancelRust, invalidateInputRequest, nextRunRequest, patchTab],
   );
 
   const resetWorkspaceView = useCallback(() => {
@@ -316,7 +320,7 @@ function App() {
   const newWorkspaceTab = useCallback(() => {
     resetWorkspaceView();
     revealPane(activeId, activeGroupId, "input");
-    addTab(selectedId, mode);
+    addTab(selectedId, selectedId === "rust-runner" ? "stable" : mode);
   }, [
     activeGroupId,
     activeId,
@@ -341,9 +345,10 @@ function App() {
       if (groups.length === 1 && tabs.length === 1) return;
       if (activeId === id) resetWorkspaceView();
       if (tabs.length === 2) setComparing(false);
+      cancelRust(id);
       closeTab(id);
     },
-    [activeId, closeTab, resetWorkspaceView, tabs.length, groups.length],
+    [activeId, cancelRust, closeTab, resetWorkspaceView, tabs.length, groups.length],
   );
 
   const showComparison = useCallback(() => {
@@ -356,7 +361,10 @@ function App() {
   const choose = useCallback(
     (tool: Tool, preferredMode?: string) => {
       invalidateInputRequest(activeId);
-      if (tool.id !== selectedId) nextRunRequest(activeId);
+      if (tool.id !== selectedId) {
+        cancelRust(activeId);
+        nextRunRequest(activeId);
+      }
       switchTool(activeId, tool.id, preferredMode ?? tool.modes[0].value);
       setCopiedTab(null);
       setSavedTab(null);
@@ -372,13 +380,13 @@ function App() {
       setSidebar(false);
       setSuggestions(null);
     },
-    [activeGroupId, activeId, invalidateInputRequest, nextRunRequest, revealPane, selectedId, switchTool],
+    [activeGroupId, activeId, cancelRust, invalidateInputRequest, nextRunRequest, revealPane, selectedId, switchTool],
   );
 
   const runManually = useCallback(
-    async (id: string, groupId: string) => {
+    async (id: string, groupId: string, installRust = false) => {
       const tab = currentTabs.current.find((item) => item.id === id);
-      if ((await runSplitTab(id)) && tab?.toolId !== "diff")
+      if ((await runSplitTab(id, installRust)) && tab?.toolId !== "diff")
         revealPane(id, groupId, "output");
     },
     [revealPane, runSplitTab],
@@ -871,7 +879,7 @@ function App() {
                   onAdd={() => {
                     setComparing(false);
                     revealPane(tab.id, group.id, "input");
-                    addTab(tab.toolId, tab.mode, group.id);
+                    addTab(tab.toolId, tab.toolId === "rust-runner" ? "stable" : tab.mode, group.id);
                   }}
                   onSelect={(id) => {
                     setComparing(false);
@@ -879,6 +887,7 @@ function App() {
                   }}
                   onClose={(id) => {
                     setComparing(false);
+                    cancelRust(id);
                     closeTab(id, group.id);
                   }}
                   onReorder={reorderTab}
@@ -950,7 +959,8 @@ function App() {
                       groupId={group.id}
                       context={{
                         groups, groupViews, layout, visiblePane, paneRatios, editTab,
-                        runManually, pasteTab, copyTab, saveTab, savedTab, copiedTab,
+                        runManually, pasteTab, copyTab, saveTab, savedTab, copiedTab, phpStatus, cancelPhp,
+                        rustStatus, rustVersions, cancelRust,
                         setSuggestions, addTab, revealPane, switchTool, hint,
                         setGroupViews, setVisiblePane, changeLayout, suggestions,
                         editorSessions, theme, setPaneRatios,
@@ -1002,6 +1012,12 @@ function App() {
 initializeWindowTheme();
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    {window.location.hash === "#settings" ? <PreferencesWindow /> : <App />}
+    {window.location.hash === "#settings" ? (
+      <PreferencesWindow />
+    ) : window.location.hash === "#quick-panel" ? (
+      <QuickPanel />
+    ) : (
+      <App />
+    )}
   </React.StrictMode>,
 );

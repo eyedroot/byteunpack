@@ -71,6 +71,8 @@ const formatLanguages: Record<string, string> = {
 };
 
 const inputLanguages: Record<string, string> = {
+  "php-runner": "php",
+  "rust-runner": "rust",
   json: "json",
   "yaml-json": "yaml",
   "json-yaml": "json",

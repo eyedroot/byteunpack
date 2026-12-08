@@ -53,7 +53,7 @@ fn invoke(id: &str, input: &str, mode: &str, secondary: &str) -> std::process::O
 }
 
 #[test]
-fn every_visible_tool_runs_through_the_cli() {
+fn every_native_tool_runs_through_the_cli() {
     let qr = invoke("qr", "ByteUnpack test", "generate", "H");
     assert!(
         qr.status.success(),
@@ -395,18 +395,20 @@ fn every_visible_tool_runs_through_the_cli() {
     ];
 
     let source = include_str!("../../../src/tools.ts");
-    let visible: BTreeSet<&str> = source
+    let native: BTreeSet<&str> = source
         .split("tool(")
         .filter_map(|call| {
             let rest = call.trim_start().strip_prefix('"')?;
             rest.split_once('"').map(|(id, _)| id)
         })
+        // The code runners execute in a WebView worker and have dedicated UI tests.
+        .filter(|id| !matches!(*id, "php-runner" | "rust-runner"))
         .collect();
     let tested: BTreeSet<&str> = cases.iter().map(|case| case.id).collect();
-    assert_eq!(visible.len(), 47);
+    assert_eq!(native.len(), 47);
     assert_eq!(
-        visible, tested,
-        "Each visible tool must have a CLI smoke test"
+        native, tested,
+        "Each native tool must have a CLI smoke test"
     );
 
     for case in cases {

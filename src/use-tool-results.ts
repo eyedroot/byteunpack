@@ -2,6 +2,8 @@ import { useCallback, useRef, useState, type RefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { secondaryInput } from "./tool-options";
+import { runPhp, type PhpRunnerVersion } from "./php-runner/runtime";
+import { runRust } from "./rust-runner/runtime";
 import type { WorkspaceTab, useWorkspaceTabs } from "./workspace-tabs";
 
 const imageTypes: Record<string, string> = {
@@ -17,6 +19,11 @@ export function useToolResults(
 ) {
   const [savedTab, setSavedTab] = useState<string | null>(null);
   const [copiedTab, setCopiedTab] = useState<string | null>(null);
+  const [phpStatus, setPhpStatus] = useState<Record<string, string>>({});
+  const phpRuns = useRef(new Map<string, AbortController>());
+  const [rustStatus, setRustStatus] = useState<Record<string, string>>({});
+  const [rustVersions, setRustVersions] = useState<Record<string, string>>({});
+  const rustRuns = useRef(new Map<string, AbortController>());
   const runRequests = useRef(new Map<string, number>());
   const nextRunRequest = useCallback((id: string) => {
     const request = (runRequests.current.get(id) ?? 0) + 1;
@@ -25,9 +32,15 @@ export function useToolResults(
   }, []);
 
   const runSplitTab = useCallback(
-    async (id: string) => {
+    async (id: string, installRust = false) => {
       const tab = currentTabs.current.find((item) => item.id === id);
       if (!tab || tab.unloaded) return false;
+      if (tab.toolId === "rust-runner" && rustRuns.current.has(id)) return false;
+      phpRuns.current.get(id)?.abort();
+      rustRuns.current.get(id)?.abort();
+      const controller = new AbortController();
+      if (tab.toolId === "php-runner") phpRuns.current.set(id, controller);
+      if (tab.toolId === "rust-runner") rustRuns.current.set(id, controller);
       const request = nextRunRequest(id);
       const stillCurrent = () => {
         const latest = currentTabs.current.find((item) => item.id === id);
@@ -42,19 +55,30 @@ export function useToolResults(
         );
       };
       try {
-        const output = await invoke<string>("run_tool", {
-          tool: tab.toolId,
-          input: tab.input,
-          options: {
-            mode: tab.mode,
-            secondary: secondaryInput(
-              tab.toolId,
-              tab.mode,
-              tab.parameters,
-              tab.secondary,
-            ),
-          },
-        });
+        let output: string;
+        if (tab.toolId === "php-runner") {
+          output = await runPhp(tab.mode as PhpRunnerVersion, tab.input, {
+              signal: controller.signal,
+              onStatus: (status) => setPhpStatus((current) => ({ ...current, [id]: status })),
+            });
+        } else if (tab.toolId === "rust-runner") {
+          const result = await runRust(tab.mode, String(tab.parameters.edition ?? "2024"), tab.input, {
+            install: installRust,
+            signal: controller.signal,
+            onStatus: (status) => setRustStatus((current) => ({ ...current, [id]: status })),
+          });
+          output = result.output;
+          if (stillCurrent()) setRustVersions((current) => ({ ...current, [id]: result.version }));
+        } else {
+          output = await invoke<string>("run_tool", {
+            tool: tab.toolId,
+            input: tab.input,
+            options: {
+              mode: tab.mode,
+              secondary: secondaryInput(tab.toolId, tab.mode, tab.parameters, tab.secondary),
+            },
+          });
+        }
         if (!stillCurrent()) return false;
         patchTab(id, {
           output,
@@ -65,9 +89,26 @@ export function useToolResults(
         });
         return true;
       } catch (reason) {
-        if (stillCurrent())
+        if (!controller.signal.aborted && stillCurrent())
           patchTab(id, { error: String(reason) });
         return false;
+      } finally {
+        if (phpRuns.current.get(id) === controller) {
+          phpRuns.current.delete(id);
+          setPhpStatus((current) => {
+            const next = { ...current };
+            delete next[id];
+            return next;
+          });
+        }
+        if (rustRuns.current.get(id) === controller) {
+          rustRuns.current.delete(id);
+          setRustStatus((current) => {
+            const next = { ...current };
+            delete next[id];
+            return next;
+          });
+        }
       }
     },
     [nextRunRequest, patchTab],
@@ -128,6 +169,11 @@ export function useToolResults(
   );
 
   return {
+    phpStatus,
+    cancelPhp: (id: string) => phpRuns.current.get(id)?.abort(),
+    rustStatus,
+    rustVersions,
+    cancelRust: (id: string) => rustRuns.current.get(id)?.abort(),
     nextRunRequest,
     runSplitTab,
     copiedTab,

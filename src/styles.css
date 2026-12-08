@@ -444,6 +444,17 @@ textarea,
   margin-inline-start: auto;
 }
 
+.rust-version-input {
+  width: 9em;
+  height: var(--control-sm);
+  padding-block: 0;
+}
+
+.rust-toolchain-status {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
 .tool-options label,
 .suggestions {
   display: flex;
@@ -670,6 +681,11 @@ textarea,
   overflow-wrap: anywhere;
   background: color-mix(in srgb, var(--error) 8%, var(--panel));
   color: var(--error);
+}
+
+.error--compiler {
+  font-family: var(--editor-font);
+  white-space: pre-wrap;
 }
 
 .diff-result {
