@@ -27,6 +27,8 @@ Open **Run Code** in the sidebar to edit and run a sample or paste your own snip
 - **PHP Runner** includes PHP 8.6.0 and 8.5. PHP 8.4 through 7.4 are downloaded the first time you run them.
 - **Rust Runner** compiles a single Rust file with `rustc`. Use **Stable** or pin an exact version for each tab. **Install & Run** downloads a missing toolchain into ByteUnpack's app data and then runs the snippet.
 
+![Rust Runner running its syntax-highlighted sample with Stable Rust and showing Sum: 28 in the output pane](docs/screenshots/byteunpack-rust-runner.jpg)
+
 ## Desktop controls
 
 - **⌘E** opens recent tabs, ordered by last use. Type a tab name or tool, or use the arrow keys and Return.
