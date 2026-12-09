@@ -10,7 +10,7 @@ ByteUnpack은 macOS용 오픈소스 개발 도구입니다. JSON·SQL을 포맷�
 
 ## macOS 다운로드
 
-[ByteUnpack 0.1.7 Apple Silicon용 다운로드](https://github.com/eyedroot/byteunpack/releases/download/v0.1.7/ByteUnpack-0.1.7-macOS-arm64.zip) · [릴리스 노트와 체크섬](https://github.com/eyedroot/byteunpack/releases/tag/v0.1.7)
+[ByteUnpack 0.1.8 Apple Silicon용 다운로드](https://github.com/eyedroot/byteunpack/releases/download/v0.1.8/ByteUnpack-0.1.8-macOS-arm64.zip) · [릴리스 노트와 체크섬](https://github.com/eyedroot/byteunpack/releases/tag/v0.1.8)
 
 macOS 14 이상에서 실행할 수 있습니다. ZIP을 풀고 `ByteUnpack.app`을 응용 프로그램 폴더로 옮긴 뒤 실행하세요. 앱은 Developer ID Application으로 서명했으며 Apple 공증 티켓을 포함합니다. 0.1.2부터는 앱의 업데이트 팝업에서 다운로드하고 설치할 수 있습니다.
 
@@ -20,9 +20,11 @@ macOS 14 이상에서 실행할 수 있습니다. ZIP을 풀고 `ByteUnpack.app`
 
 - **PHP Runner**에는 PHP 8.6.0과 8.5가 포함됩니다. PHP 8.4부터 7.4까지는 처음 실행할 때 내려받은 뒤 오프라인으로 사용할 수 있습니다.
 - **Rust Runner**는 단일 Rust 파일을 컴파일해 실행합니다. 기본값은 **Stable**이고 탭별로 정확한 버전을 고정할 수 있습니다. 필요한 도구가 없으면 **Install & Run**으로 설치하고 이어서 실행합니다.
-- **Node Runner**는 JavaScript, TypeScript, TSX, JSX 단일 파일을 변환하고 설치된 Node.js 22.13 이상에서 실행합니다. JSX를 실행하려면 파일 안에 JSX 팩터리나 `React.createElement`가 필요합니다. **Run**을 누르면 실행합니다.
+- **Node Runner**는 JavaScript, TypeScript, TSX, JSX 단일 파일을 변환하고 Node.js 22.13 이상에서 실행합니다. 호환 버전이 없으면 **Install & Run**으로 Node.js 26.14.0을 앱 데이터 폴더에 설치하고 이어서 실행합니다. JSX를 실행하려면 파일 안에 JSX 팩터리나 `React.createElement`가 필요합니다.
 
 Finder의 **다음으로 열기**에서 ByteUnpack을 선택하거나 앱 창에 파일을 놓으면 파일 형식에 맞는 도구가 새 탭에서 열립니다.
+
+macOS의 **Settings → File Associations**에서 지원 형식별 현재 기본 앱을 확인하고 ByteUnpack을 기본 앱으로 지정할 수 있습니다.
 
 ## 테마
 

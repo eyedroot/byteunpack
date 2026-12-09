@@ -558,7 +558,7 @@ dependencies = [
 
 [[package]]
 name = "byteunpack-core"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "ammonia",
  "base64 0.22.1",
@@ -603,16 +603,18 @@ dependencies = [
 
 [[package]]
 name = "byteunpack-desktop"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "base64 0.22.1",
  "block2",
  "byteunpack-core",
  "core-foundation 0.10.1",
+ "flate2",
  "libc",
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
+ "objc2-uniform-type-identifiers",
  "regex",
  "reqwest 0.12.28",
  "rusqlite",
@@ -620,6 +622,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "tar",
  "tauri",
  "tauri-build",
  "tauri-plugin-clipboard-manager",

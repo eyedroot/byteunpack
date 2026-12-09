@@ -116,6 +116,8 @@ async function withApp(test, {
             return runTool(args);
           case "take_workspace_files":
             return bridge.workspaceFiles.splice(0, 4);
+          case "node_runner_status":
+            return bridge.nodeRunnerStatus?.() ?? { version: "26.14.0", installVersion: "26.14.0" };
           case "node_runner_run":
             if (!bridge.nodeRunnerRun) throw new Error("Node execution fixture is not configured");
             return bridge.nodeRunnerRun(args);
@@ -161,6 +163,12 @@ async function withApp(test, {
             return;
           case "open_input_monitoring_settings":
             return;
+          case "open_github_repository":
+            return;
+          case "list_default_file_apps":
+            return bridge.listDefaultFileApps?.() ?? [];
+          case "set_default_file_app":
+            return bridge.setDefaultFileApp?.(args);
           case "quick_panel_shortcut_status":
             return bridge.quickPanelShortcut;
           case "set_quick_panel_shortcut":

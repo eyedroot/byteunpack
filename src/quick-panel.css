@@ -78,9 +78,13 @@
   margin: 0 var(--space-4) var(--space-4);
 }
 
-.quick-divider {
+.quick-editors > .quick-divider {
   border-inline: 3px solid transparent;
-  background-clip: padding-box;
+  background: transparent padding-box;
+}
+
+.quick-editors > .quick-divider:is(:hover, :focus-visible, :active) {
+  background: var(--focus-ring) padding-box;
 }
 
 .quick-pane {

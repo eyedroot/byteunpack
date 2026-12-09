@@ -8,6 +8,7 @@ import {
 } from "./shortcuts";
 import { ShortcutSettings } from "./shortcut-settings";
 import { QuickPanelSettings } from "./quick-panel-settings";
+import { FileAssociationSettings } from "./file-association-settings";
 import "./preferences.css";
 import { ThemePreview } from "./theme-preview";
 import { version as APP_VERSION } from "../package.json";
@@ -373,7 +374,7 @@ export function PreferencesWindow() {
   const resolvedTheme = useResolvedTheme(preferences.theme);
   const activePalette = paletteForTheme(preferences, resolvedTheme);
   const [activePanel, setActivePanel] = useState<
-    "appearance" | "behavior" | "shortcuts"
+    "appearance" | "behavior" | "associations" | "shortcuts"
   >("appearance");
   const [checking, setChecking] = useState(false);
   const [update, setUpdate] = useState<UpdateResult | null>(null);
@@ -469,6 +470,15 @@ export function PreferencesWindow() {
           >
             General
           </button>
+          {/Mac/i.test(navigator.platform) && (
+            <button
+              type="button"
+              aria-current={activePanel === "associations" ? "page" : undefined}
+              onClick={() => setActivePanel("associations")}
+            >
+              File Associations
+            </button>
+          )}
           <button
             type="button"
             aria-current={activePanel === "shortcuts" ? "page" : undefined}
@@ -689,6 +699,8 @@ export function PreferencesWindow() {
                 </div>
               </div>
             </section>
+          ) : activePanel === "associations" ? (
+            <FileAssociationSettings />
           ) : (
             <ShortcutSettings
               shortcuts={preferences.shortcuts}

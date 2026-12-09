@@ -1,4 +1,5 @@
 mod drag;
+mod file_associations;
 mod fonts;
 mod input_monitoring_settings;
 mod node_runner;
@@ -25,7 +26,7 @@ mod workspace_store;
 use drag::install_mouse_monitor;
 use drag::set_drag_regions;
 use fonts::{installed_font_data, installed_font_families};
-use release::{check_for_updates, open_releases};
+use release::{check_for_updates, open_github_repository, open_releases};
 use shortcuts::{
     default_activation_shortcut, read_activation_shortcut, set_activation_shortcut,
     ActivationShortcutState, ACTIVATION_SHORTCUT_FILE,
@@ -149,6 +150,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             run_tool,
+            node_runner::node_runner_status,
             node_runner::node_runner_run,
             workspace_files::take_workspace_files,
             rust_runner::rust_runner_status,
@@ -156,6 +158,8 @@ pub fn run() {
             rust_runner::rust_runner_cancel,
             set_drag_regions,
             open_settings,
+            file_associations::list_default_file_apps,
+            file_associations::set_default_file_app,
             check_for_updates,
             show_main_window,
             quick_panel::open_quick_panel,
@@ -173,6 +177,7 @@ pub fn run() {
             workspace_ipc::workspace_persistence_ready,
             workspace_ipc::workspace_flush_complete,
             open_releases,
+            open_github_repository,
             save_output,
             set_activation_shortcut,
             installed_font_families,

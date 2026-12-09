@@ -662,3 +662,31 @@
 .theme-preview-string {
   color: var(--code-string);
 }
+
+.file-associations-list {
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-lg);
+}
+
+.file-associations-list .preferences-row {
+  border: 0;
+}
+
+.file-associations-list .preferences-row + .preferences-row {
+  border-top: 1px solid var(--line-soft);
+}
+
+.file-associations-list button {
+  flex-shrink: 0;
+}
+
+.file-associations-extensions {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.file-associations-error {
+  color: var(--error);
+  overflow-wrap: anywhere;
+}

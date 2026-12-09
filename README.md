@@ -6,7 +6,7 @@ ByteUnpack is an open-source macOS developer toolbox. Format JSON and SQL, decod
 
 ## Download for macOS
 
-[Download ByteUnpack 0.1.7 for Apple Silicon](https://github.com/eyedroot/byteunpack/releases/download/v0.1.7/ByteUnpack-0.1.7-macOS-arm64.zip) · [Release notes and checksum](https://github.com/eyedroot/byteunpack/releases/tag/v0.1.7)
+[Download ByteUnpack 0.1.8 for Apple Silicon](https://github.com/eyedroot/byteunpack/releases/download/v0.1.8/ByteUnpack-0.1.8-macOS-arm64.zip) · [Release notes and checksum](https://github.com/eyedroot/byteunpack/releases/tag/v0.1.8)
 
 Requires macOS 14 or later. Extract `ByteUnpack.app` from the ZIP, move it to Applications, and open it. The app is signed with Developer ID Application and includes its Apple notarization ticket.
 
@@ -26,7 +26,7 @@ Open **Run Code** in the sidebar to edit and run a sample or paste your own snip
 
 - **PHP Runner** includes PHP 8.6.0 and 8.5. PHP 8.4 through 7.4 are downloaded the first time you run them.
 - **Rust Runner** compiles a single Rust file with `rustc`. Use **Stable** or pin an exact version for each tab. **Install & Run** downloads a missing toolchain into ByteUnpack's app data and then runs the snippet.
-- **Node Runner** transforms single-file JavaScript, TypeScript, TSX, or JSX snippets and runs them using an installed Node.js 22.13 or newer. JSX snippets need an inline JSX factory or `React.createElement` in scope. Press **Run** to execute the snippet.
+- **Node Runner** transforms single-file JavaScript, TypeScript, TSX, or JSX snippets and runs them with Node.js 22.13 or newer. If a compatible runtime is missing, **Install & Run** downloads Node.js 26.14.0 into ByteUnpack’s app data and runs the snippet. JSX snippets need an inline JSX factory or `React.createElement` in scope.
 
 ![Rust Runner running its syntax-highlighted sample with Stable Rust and showing Sum: 28 in the output pane](docs/screenshots/byteunpack-rust-runner.jpg)
 
@@ -39,6 +39,7 @@ Open **Run Code** in the sidebar to edit and run a sample or paste your own snip
 - **⌘1** switches to a single pane, **⌘2** splits side by side, and **⌘3** stacks the panes. Drag the divider to resize the panes.
 - **⌘T** opens a new tab. Double-click a tab name to rename it. Drag a tab to the right or bottom edge of the workspace to split. The split opens each document’s input, with **Output** and **Both** controls in each group. Use **Compare tabs** in the toolbar to show a text diff. Open tabs and their contents are saved locally and restored at launch. The main window remembers its last size and maximized or full-screen state. To stop saving and restoring tabs, turn off **Restore tabs on launch** in **Settings → General**.
 - Drop files into ByteUnpack or use Finder's **Open With** menu to open each file in a new tab with its matching tool. Use the editor's **Open file** button to load a file into the current tab and press **Run** to process it.
+- On macOS, use **Settings → File Associations** to see the current default app for supported file types and make ByteUnpack the default.
 - **Settings → General** includes **Check for updates automatically** and **Check now**. On Apple Silicon, the update dialog downloads signed releases in-app and asks before installing and restarting. In-app updates start with 0.1.2. Use the ZIP download to upgrade from earlier versions.
 - **⌘⇧[** and **⌘⇧]** switch between tabs. In **Settings → Keyboard shortcuts**, click a field and press a key combination to change it. Use **Clear** to unassign a shortcut or **Reset** to restore the defaults.
 

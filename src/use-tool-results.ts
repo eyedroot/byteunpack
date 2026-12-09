@@ -36,7 +36,7 @@ export function useToolResults(
   }, []);
 
   const runSplitTab = useCallback(
-    async (id: string, installRust = false, revealDiagnostics?: () => void) => {
+    async (id: string, installRunner = false, revealDiagnostics?: () => void) => {
       const tab = currentTabs.current.find((item) => item.id === id);
       if (!tab || tab.unloaded) return false;
       if (tab.toolId === "rust-runner" && rustRuns.current.has(id)) return false;
@@ -68,7 +68,7 @@ export function useToolResults(
             });
         } else if (tab.toolId === "rust-runner") {
           const result = await runRust(tab.mode, String(tab.parameters.edition ?? "2024"), tab.input, {
-            install: installRust,
+            install: installRunner,
             signal: controller.signal,
             onStatus: (status) => setRustStatus((current) => ({ ...current, [id]: status })),
           });
@@ -77,7 +77,7 @@ export function useToolResults(
         } else if (tab.toolId === "node-runner") {
           nodeRuns.current.add(id);
           setNodeBusy(new Set(nodeRuns.current));
-          output = await runNode(tab.mode, tab.input);
+          output = await runNode(tab.mode, tab.input, installRunner);
         } else {
           output = await invoke<string>("run_tool", {
             tool: tab.toolId,

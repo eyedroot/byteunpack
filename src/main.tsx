@@ -20,6 +20,7 @@ import {
   Moon,
   Search,
   Settings,
+  Star,
   Sun,
 } from "lucide-react";
 import { suggestedTools, tools, type Tool } from "./tools";
@@ -62,6 +63,7 @@ import { Button, IconButton } from "./design-system/components";
 import "./styles.css";
 
 const isMac = /Mac/i.test(navigator.platform);
+const githubRepository = "https://github.com/eyedroot/byteunpack";
 
 
 function App() {
@@ -403,9 +405,9 @@ function App() {
   );
 
   const runManually = useCallback(
-    async (id: string, groupId: string, installRust = false) => {
+    async (id: string, groupId: string, installRunner = false) => {
       const tab = currentTabs.current.find((item) => item.id === id);
-      const succeeded = await runSplitTab(id, installRust, () => revealPane(id, groupId, "input"));
+      const succeeded = await runSplitTab(id, installRunner, () => revealPane(id, groupId, "input"));
       if (succeeded && tab?.toolId !== "diff")
         revealPane(id, groupId, "output");
     },
@@ -811,7 +813,22 @@ function App() {
               </div>
             ))}
           </div>
-          <div className="sidebar-footer">v{version}</div>
+          <div className="sidebar-footer">
+            <a
+              className="sidebar-github-link"
+              href={githubRepository}
+              onClick={(event) => {
+                event.preventDefault();
+                void invoke("open_github_repository").catch((reason) =>
+                  patchTab(activeId, { error: String(reason) }),
+                );
+              }}
+            >
+              <Star size={13} aria-hidden="true" />
+              Star on GitHub
+            </a>
+            <span>v{version}</span>
+          </div>
         </aside>
         <div
           className="sidebar-resize"

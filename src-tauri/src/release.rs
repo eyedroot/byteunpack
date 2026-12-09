@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
 const RELEASES_URL: &str = "https://github.com/eyedroot/byteunpack/releases";
+const REPOSITORY_URL: &str = "https://github.com/eyedroot/byteunpack";
 const RELEASE_API: &str = "https://api.github.com/repos/eyedroot/byteunpack/releases/latest";
 
 #[derive(Serialize)]
@@ -118,6 +119,12 @@ pub(super) async fn check_for_updates(app: tauri::AppHandle) -> Result<UpdateSta
 pub(super) fn open_releases() -> Result<(), String> {
     tauri_plugin_opener::open_url(RELEASES_URL, None::<&str>)
         .map_err(|error| format!("Could not open releases: {error}"))
+}
+
+#[tauri::command]
+pub(super) fn open_github_repository() -> Result<(), String> {
+    tauri_plugin_opener::open_url(REPOSITORY_URL, None::<&str>)
+        .map_err(|error| format!("Could not open GitHub: {error}"))
 }
 
 #[cfg(test)]

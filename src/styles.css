@@ -269,12 +269,36 @@ textarea,
 
 .sidebar-footer {
   flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
   margin-inline: var(--space-2);
-  padding: var(--space-3) var(--space-2);
+  padding: var(--space-2) var(--space-2);
   border-top: 1px solid var(--line-soft);
   color: var(--faint);
   font-size: var(--text-xs);
-  text-align: end;
+}
+
+.sidebar-github-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-sm);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.sidebar-github-link:is(:hover, :focus-visible) {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.sidebar-github-link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .sidebar-resize {

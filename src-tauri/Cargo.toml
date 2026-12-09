@@ -1,6 +1,6 @@
 [package]
 name = "byteunpack-desktop"
-version = "0.1.7"
+version = "0.1.8"
 edition = "2021"
 
 [lib]
@@ -13,12 +13,14 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 base64 = "0.22"
 byteunpack-core = { path = "../crates/byteunpack-core" }
+flate2 = "1.1.11"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 rusqlite = { version = "0.38", features = ["bundled"] }
 semver = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
+tar = "0.4.46"
 tempfile = "3"
 tauri = { version = "2", features = ["tray-icon", "image-png"] }
 tauri-plugin-clipboard-manager = "2"
@@ -35,8 +37,9 @@ libc = "0.2"
 [target.'cfg(target_os = "macos")'.dependencies]
 core-foundation = "0.10"
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", default-features = false, features = ["NSGeometry", "NSURL"] }
-objc2-app-kit = { version = "0.3", default-features = false, features = ["NSApplication", "NSButton", "NSControl", "NSEvent", "NSGraphics", "NSPanel", "NSPasteboard", "NSResponder", "NSScreen", "NSView", "NSWindow", "NSWorkspace", "block2"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSBundle", "NSError", "NSGeometry", "NSURL"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSApplication", "NSButton", "NSControl", "NSEvent", "NSGraphics", "NSPanel", "NSPasteboard", "NSResponder", "NSScreen", "NSView", "NSWindow", "NSWorkspace", "block2", "objc2-uniform-type-identifiers"] }
+objc2-uniform-type-identifiers = { version = "0.3", default-features = false, features = ["UTType"] }
 block2 = "0.6"
 
 [dev-dependencies]

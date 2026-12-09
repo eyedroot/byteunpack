@@ -2,6 +2,11 @@ import { invoke } from "@tauri-apps/api/core";
 import { RunnerExecutionError, type RunnerDiagnostic } from "../runner-diagnostics";
 
 type NodeResult = { stdout: string; stderr: string; success: boolean };
+export type NodePreparation = { version: string | null; installVersion: string | null };
+
+export function checkNode(): Promise<NodePreparation> {
+  return invoke("node_runner_status");
+}
 
 export async function compileNodeSnippet(mode: string, input: string) {
   const extension = ["js", "ts", "tsx", "jsx"].includes(mode) ? mode : "ts";
@@ -32,12 +37,12 @@ export async function compileNodeSnippet(mode: string, input: string) {
   return result.outputText;
 }
 
-export async function runNode(mode: string, input: string) {
+export async function runNode(mode: string, input: string, install = false) {
   if (new TextEncoder().encode(input).byteLength > 1024 * 1024) {
     throw new Error("Choose a Node snippet under 1 MB");
   }
   const source = await compileNodeSnippet(mode, input);
-  const result = await invoke<NodeResult>("node_runner_run", { source });
+  const result = await invoke<NodeResult>("node_runner_run", { source, install });
   if (!result.success) {
     const stderr = result.stderr.trim();
     const jsxHelp = (mode === "tsx" || mode === "jsx") && stderr.includes("React is not defined")

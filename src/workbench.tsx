@@ -17,6 +17,7 @@ import type { ShortcutAction } from "./shortcuts";
 import { ToolOptions } from "./tool-options";
 import { Button, IconButton, SegmentedControl } from "./design-system/components";
 import { checkRust } from "./rust-runner/runtime";
+import { checkNode, type NodePreparation } from "./node-runner/runtime";
 import type { WorkspaceTab, WorkspaceGroup, useWorkspaceTabs } from "./workspace-tabs";
 
 export type PaneView = "input" | "output" | "both";
@@ -32,7 +33,7 @@ type WorkbenchProps = {
     visiblePane: "input" | "output";
     paneRatios: Record<string, number>;
     editTab: (id: string, patch: Partial<WorkspaceTab>) => void;
-    runManually: (id: string, groupId: string, installRust?: boolean) => Promise<void>;
+    runManually: (id: string, groupId: string, installRunner?: boolean) => Promise<void>;
     pasteTab: (id: string, groupId: string) => Promise<void>;
     copyTab: (tab: WorkspaceTab) => Promise<void>;
     saveTab: (tab: WorkspaceTab) => Promise<void>;
@@ -95,6 +96,10 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
   const isRust = tab.toolId === "rust-runner";
   const rustVersionValid = tab.mode === "stable" || /^1\.(?:8[5-9]|9\d|[1-9]\d{2,})\.\d+$/.test(tab.mode);
   const rustBusy = rustStatus[tab.id];
+  const isNode = tab.toolId === "node-runner";
+  const runningNode = isNode && nodeBusy.has(tab.id);
+  const [nodeAvailability, setNodeAvailability] = useState<(NodePreparation & { error?: string }) | null>(null);
+  const [nodeStatusAttempt, setNodeStatusAttempt] = useState(0);
   useEffect(() => {
     if (!isRust || !rustVersionValid || rustBusy) return;
     let active = true;
@@ -105,6 +110,17 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
     );
     return () => { active = false; };
   }, [isRust, rustVersionValid, rustBusy, tab.mode]);
+
+  useEffect(() => {
+    if (!isNode || runningNode) return;
+    let active = true;
+    setNodeAvailability(null);
+    void checkNode().then(
+      (status) => { if (active) setNodeAvailability(status); },
+      (reason) => { if (active) setNodeAvailability({ version: null, installVersion: null, error: String(reason) }); },
+    );
+    return () => { active = false; };
+  }, [isNode, runningNode, nodeBusy.size, nodeStatusAttempt]);
 
   function moveSplit(
     event: React.PointerEvent<HTMLDivElement>,
@@ -170,9 +186,7 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
   const imageType = ["base64-image", "qr"].includes(selected.id)
     ? /^data:image\/(png|jpeg|gif|webp);base64,/.exec(output)?.[1]
     : undefined;
-  const isNode = selectedId === "node-runner";
   const runner = selectedId === "php-runner" || isRust || isNode;
-  const runningNode = isNode && nodeBusy.has(activeId);
   const language = [...editorLanguage(selectedId, mode, "input", input), ...textEditorExtensions];
   const inputSessionKey = `${groupId}/${activeId}/${selectedId}/input`;
   const changedSessionKey = `${groupId}/${activeId}/${selectedId}/changed`;
@@ -186,10 +200,11 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
     );
   const rustReady = rustAvailability?.selection === mode ? rustAvailability : null;
   const installRust = isRust && rustReady !== null && !rustReady.version && rustReady.canInstall;
+  const installNode = isNode && nodeAvailability !== null && !nodeAvailability.version && Boolean(nodeAvailability.installVersion);
   const displayedRustVersion = tab.outputMode === mode
     ? rustVersions[activeId] ?? rustReady?.version
     : rustReady?.version;
-  const run = () => runManually(activeId, groupId, installRust);
+  const run = () => runManually(activeId, groupId, installRust || installNode);
   const paste = () => pasteTab(activeId, groupId);
   const copy = () => copyTab(tab);
   const save = () => saveTab(tab);
@@ -242,21 +257,30 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
           )}
           {isRust && rustBusy && <span role="status">{rustBusy} Rust…</span>}
           {isRust && rustBusy && <Button onClick={() => cancelRust(activeId)}>Cancel</Button>}
-          {runningNode && <span role="status">Running Node.js…</span>}
+          {runningNode && <span role="status">{installNode ? "Installing and running" : "Running"} Node.js…</span>}
           <Button
             variant="primary"
             className="run-button"
-            disabled={runningNode || (selectedId === "php-runner" && !!phpStatus[activeId]) ||
+            disabled={runningNode || (isNode && (!nodeAvailability || (!nodeAvailability.version && !nodeAvailability.installVersion))) || (selectedId === "php-runner" && !!phpStatus[activeId]) ||
               (isRust && (!!rustBusy || !rustVersionValid || !rustReady || (!rustReady.version && !rustReady.canInstall)))}
             onClick={() => void run()}
           >
             <Play size={13} fill="currentColor" />
-            {installRust ? "Install & Run" : generating ? "Generate" : "Run"}
-            {!installRust && hint("runTool") && <kbd>{hint("runTool")}</kbd>}
+            {installRust || installNode ? "Install & Run" : generating ? "Generate" : "Run"}
+            {!installRust && !installNode && hint("runTool") && <kbd>{hint("runTool")}</kbd>}
           </Button>
         </div>
       </header>
       <div className="toolbar">
+        {isNode && nodeAvailability?.version && <span className="rust-toolchain-status" role="status">Node {nodeAvailability.version}</span>}
+        {installNode && <span className="rust-toolchain-status" role="status">Downloads Node {nodeAvailability?.installVersion} for ByteUnpack</span>}
+        {isNode && nodeAvailability?.error && (
+          <>
+            <span className="rust-toolchain-status" role="status">{nodeAvailability.error}</span>
+            <Button onClick={() => setNodeStatusAttempt((attempt) => attempt + 1)}>Retry Node check</Button>
+          </>
+        )}
+        {isNode && nodeAvailability && !nodeAvailability.version && !nodeAvailability.installVersion && !nodeAvailability.error && <span className="rust-toolchain-status" role="status">Node.js installation is unavailable for this platform</span>}
         {isRust ? (
           <>
             <select

@@ -100,6 +100,123 @@ test("Node Runner transpiles TypeScript and JSX on Run and marks syntax errors",
   });
 });
 
+test("Node Runner offers an explicit install and runs the same code after installation", async () => {
+  await withApp(async ({ page, bridge }) => {
+    let installed = false;
+    let failInstall = true;
+    let finishInstall;
+    bridge.nodeRunnerStatus = () => ({ version: installed ? "26.14.0" : null, installVersion: "26.14.0" });
+    bridge.nodeRunnerRun = ({ install }) => {
+      if (!install) throw new Error("Node.js is not installed. Choose Install & Run.");
+      if (failInstall) {
+        failInstall = false;
+        throw new Error("Node.js download failed");
+      }
+      return new Promise((resolve) => {
+        finishInstall = () => {
+          installed = true;
+          resolve({ stdout: "Sum: 28\n", stderr: "", success: true });
+        };
+      });
+    };
+    await page.getByRole("button", { name: "Node Runner", exact: true }).click();
+    const install = page.getByRole("button", { name: "Install & Run", exact: true });
+    const calls = () => bridge.calls.filter(({ command }) => command === "node_runner_run");
+    await install.waitFor();
+    await page.waitForTimeout(350);
+    assert.equal(calls().length, 0);
+
+    await page.keyboard.press("Meta+Enter");
+    await page.getByRole("alert").filter({ hasText: "Choose Install & Run" }).waitFor();
+    assert.equal(calls()[0].args.install, false);
+    await install.click();
+    await page.getByRole("alert").filter({ hasText: "download failed" }).waitFor();
+    assert.equal(calls()[1].args.install, true);
+
+    await install.click();
+    await page.getByRole("status").filter({ hasText: "Installing and running Node.js" }).waitFor();
+    await page.keyboard.press("Meta+Enter");
+    assert.equal(calls().length, 3);
+    finishInstall();
+    await page.locator(".output-pane .cm-content").filter({ hasText: "Sum: 28" }).waitFor();
+    await page.getByRole("status").filter({ hasText: "Node 26.14.0" }).waitFor();
+    assert.equal(calls()[2].args.install, true);
+
+    bridge.nodeRunnerRun = ({ install }) => ({ stdout: "Cached runtime\n", stderr: "", success: true });
+    await page.getByRole("button", { name: /^Run/ }).first().click();
+    await page.locator(".output-pane .cm-content").filter({ hasText: "Cached runtime" }).waitFor();
+    assert.equal(calls()[3].args.install, false);
+  });
+});
+
+test("Node Runner retries an unavailable runtime check", async () => {
+  await withApp(async ({ page, bridge }) => {
+    bridge.nodeRunnerStatus = () => { throw new Error("Node check failed"); };
+    await page.getByRole("button", { name: "Node Runner", exact: true }).click();
+    await page.getByRole("status").filter({ hasText: "Node check failed" }).waitFor();
+    bridge.nodeRunnerStatus = () => ({ version: null, installVersion: "26.14.0" });
+    await page.getByRole("button", { name: "Retry Node check" }).click();
+    await page.getByRole("button", { name: "Install & Run", exact: true }).waitFor();
+    assert.equal(bridge.calls.filter(({ command }) => command === "node_runner_run").length, 0);
+  });
+});
+
+test("file associations display and refresh the system default after a confirmed or canceled change", async () => {
+  await withApp(async ({ context, url, bridge }) => {
+    let defaultApp = "TextEdit";
+    let finishChange;
+    bridge.listDefaultFileApps = () => [{
+      id: "public.json", name: "JSON", extensions: [".json"], defaultApp,
+      isDefault: defaultApp === "ByteUnpack", canSetDefault: true,
+    }, {
+      id: "public.comma-separated-values-text", name: "CSV", extensions: [".csv"], defaultApp: "Numbers",
+      isDefault: false, canSetDefault: true,
+    }];
+    bridge.setDefaultFileApp = () => new Promise((resolve, reject) => { finishChange = { resolve, reject }; });
+    const settings = await context.newPage();
+    await settings.setViewportSize({ width: 600, height: 520 });
+    await settings.emulateMedia({ colorScheme: "dark" });
+    await settings.goto(url + "/#settings");
+    await settings.getByRole("button", { name: "File Associations", exact: true }).click();
+    const json = settings.locator(".preferences-row").filter({ hasText: ".json" });
+    const csv = settings.locator(".preferences-row").filter({ hasText: ".csv" });
+    await json.getByText("Default app TextEdit").waitFor();
+    assert.equal(bridge.calls.filter(({ command }) => command === "set_default_file_app").length, 0);
+    const makeDefault = json.getByRole("button", { name: "Make ByteUnpack the default for JSON" });
+    await makeDefault.click();
+    assert.equal(await csv.getByRole("button", { name: "Make ByteUnpack the default for CSV" }).isDisabled(), true);
+    assert.equal(bridge.calls.filter(({ command }) => command === "set_default_file_app").at(-1).args.id, "public.json");
+    finishChange.reject(new Error("The change was canceled"));
+    await settings.getByRole("alert").filter({ hasText: "canceled" }).waitFor();
+    await json.getByText("Default app TextEdit").waitFor();
+    await makeDefault.click();
+    defaultApp = "ByteUnpack";
+    finishChange.resolve();
+    await json.getByRole("button", { name: "JSON uses ByteUnpack by default" }).waitFor();
+    assert.equal(await json.getByRole("button", { name: "JSON uses ByteUnpack by default" }).isDisabled(), true);
+
+    defaultApp = "Preview";
+    await settings.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await json.getByText("Default app Preview").waitFor();
+  });
+});
+
+test("file associations can retry a failed system query", async () => {
+  await withApp(async ({ context, url, bridge }) => {
+    bridge.listDefaultFileApps = () => { throw new Error("Could not query defaults"); };
+    const settings = await context.newPage();
+    await settings.goto(url + "/#settings");
+    await settings.getByRole("button", { name: "File Associations", exact: true }).click();
+    await settings.getByRole("alert").filter({ hasText: "Could not query defaults" }).waitFor();
+    bridge.listDefaultFileApps = () => [{
+      id: "public.json", name: "JSON", extensions: [".json"], defaultApp: "TextEdit",
+      isDefault: false, canSetDefault: true,
+    }];
+    await settings.getByRole("button", { name: "Retry", exact: true }).click();
+    await settings.getByText("Default app TextEdit").waitFor();
+  });
+});
+
 test("Quick Panel routes captured text through auto detection and lets the user choose a tool", async () => {
   await withApp(async ({ context, url, bridge }) => {
     const source = '{"project":"ByteUnpack","enabled":true}';
@@ -140,6 +257,13 @@ test("Quick Panel resizes side-by-side editors and stacks them in narrow windows
     const input = panel.getByRole("region", { name: "Input", exact: true });
     const output = panel.getByRole("region", { name: "Output", exact: true });
     await divider.waitFor();
+    const dividerColor = () => divider.evaluate((handle) => getComputedStyle(handle).backgroundColor);
+    const transparent = "rgba(0, 0, 0, 0)";
+    await panel.mouse.move(5, 5);
+    assert.equal(await dividerColor(), transparent);
+    await divider.hover();
+    assert.notEqual(await dividerColor(), transparent);
+    assert.equal(await divider.evaluate((handle) => getComputedStyle(handle).backgroundClip), "padding-box");
     const initialInput = await input.boundingBox();
     const initialOutput = await output.boundingBox();
     assert.ok(Math.abs(initialInput.width - initialOutput.width) < 1);
@@ -147,6 +271,8 @@ test("Quick Panel resizes side-by-side editors and stacks them in narrow windows
     assert.equal(await divider.getAttribute("aria-valuenow"), "70");
     assert.ok((await input.boundingBox()).width > initialInput.width);
     assert.ok((await output.boundingBox()).width < initialOutput.width);
+    await panel.mouse.move(5, 5);
+    assert.equal(await dividerColor(), transparent);
 
     await divider.press("ArrowLeft");
     assert.equal(await divider.getAttribute("aria-valuenow"), "65");
@@ -164,9 +290,13 @@ test("Quick Panel resizes side-by-side editors and stacks them in narrow windows
     await panel.setViewportSize({ width: 680, height: 480 });
     await panel.emulateMedia({ colorScheme: "dark" });
     await panel.locator('html[data-theme="dark"]').waitFor({ state: "attached" });
+    await panel.getByRole("button", { name: "Close Quick Panel" }).focus();
+    await panel.mouse.move(5, 5);
+    assert.equal(await dividerColor(), transparent);
     await divider.press("ArrowRight");
     assert.equal(await divider.getAttribute("aria-valuenow"), "35");
     assert.equal(await divider.evaluate((handle) => handle.matches(":focus-visible")), true);
+    assert.notEqual(await dividerColor(), transparent);
   });
 });
 
@@ -1098,7 +1228,7 @@ test("the sidebar meets the workspace while preserving the resize hit area", asy
 
     await assertJoined();
     const footer = sidebar.locator(".sidebar-footer");
-    assert.match(await footer.innerText(), /^v\d+\.\d+\.\d+$/);
+    await footer.getByText(`v${currentVersion}`, { exact: true }).waitFor();
     for (const colorScheme of ["light", "dark"]) {
       await page.emulateMedia({ colorScheme });
       await page.locator(`html[data-theme="${colorScheme}"]`).waitFor();
@@ -1645,5 +1775,25 @@ test("language icons and conversion arrows share an aligned slot in rows and tab
     await page.keyboard.press("Meta+e");
     const recent = page.getByRole("option").filter({ hasText: "JSON to PHP" });
     assert.equal(await recent.locator(".tool-conversion-icon").innerHTML(), sharedArrow);
+  });
+});
+
+test("the sidebar links to GitHub alongside the version at the minimum width", async () => {
+  await withApp(async ({ page, bridge, url }) => {
+    const sidebar = page.getByRole("complementary", { name: "Tools" });
+    const link = sidebar.getByRole("link", { name: "Star on GitHub", exact: true });
+    const resize = page.getByRole("separator", { name: "Resize tool sidebar", exact: true });
+    for (let step = 0; step < 7; step++) await resize.press("ArrowLeft");
+    assert.equal(await resize.getAttribute("aria-valuenow"), "150");
+    assert.equal(await link.getAttribute("href"), "https://github.com/eyedroot/byteunpack");
+    await sidebar.getByText(`v${currentVersion}`, { exact: true }).waitFor();
+    assert.ok(await link.evaluate((element) => {
+      const footer = element.parentElement;
+      return footer.scrollWidth <= footer.clientWidth;
+    }));
+
+    await link.press("Enter");
+    assert.equal(bridge.calls.filter(({ command }) => command === "open_github_repository").length, 1);
+    assert.equal(page.url(), `${url}/`);
   });
 });
