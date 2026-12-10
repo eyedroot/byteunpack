@@ -1,4 +1,5 @@
 .DS_Store
+/.idea/
 .tools/
 node_modules/
 dist/

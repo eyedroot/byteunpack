@@ -10,7 +10,7 @@ ByteUnpack은 macOS용 오픈소스 개발 도구입니다. JSON·SQL을 포맷�
 
 ## macOS 다운로드
 
-[ByteUnpack 0.1.8 Apple Silicon용 다운로드](https://github.com/eyedroot/byteunpack/releases/download/v0.1.8/ByteUnpack-0.1.8-macOS-arm64.zip) · [릴리스 노트와 체크섬](https://github.com/eyedroot/byteunpack/releases/tag/v0.1.8)
+[ByteUnpack 0.1.9 Apple Silicon용 다운로드](https://github.com/eyedroot/byteunpack/releases/download/v0.1.9/ByteUnpack-0.1.9-macOS-arm64.zip) · [릴리스 노트와 체크섬](https://github.com/eyedroot/byteunpack/releases/tag/v0.1.9)
 
 macOS 14 이상에서 실행할 수 있습니다. ZIP을 풀고 `ByteUnpack.app`을 응용 프로그램 폴더로 옮긴 뒤 실행하세요. 앱은 Developer ID Application으로 서명했으며 Apple 공증 티켓을 포함합니다. 0.1.2부터는 앱의 업데이트 팝업에서 다운로드하고 설치할 수 있습니다.
 
@@ -114,7 +114,7 @@ bash verification/check-encoding.sh
 
 ## 프로젝트 상태
 
-DevUtils 1.17.0 공식 데모에 나온 도구 47개를 제공합니다. 지원 옵션과 원본과의 차이는 기능표를 참고하세요. `⌘K`로 도구와 명령을 검색하고 `⌘,`로 테마, 폰트, 분할 화면, 업데이트 확인을 설정할 수 있습니다. 번역은 README에 적용했으며 앱 화면은 영어입니다. [기능표](../devutils-coverage.md)
+DevUtils 1.17.0 공식 데모에 나온 도구 47개를 제공합니다. 지원 옵션과 원본과의 차이는 기능표를 참고하세요. `⌘K`로 도구와 명령을 검색하고 `⌘,`로 테마, 폰트, 분할 화면, 업데이트 확인을 설정할 수 있습니다. 앱의 기본 언어는 영어입니다. **설정 → 화면 → 언어**에서 한국어 등 다른 언어를 선택할 수 있습니다. [기능표](../devutils-coverage.md)
 
 ## 라이선스
 

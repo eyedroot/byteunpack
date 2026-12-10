@@ -6,7 +6,7 @@ ByteUnpack is an open-source macOS developer toolbox. Format JSON and SQL, decod
 
 ## Download for macOS
 
-[Download ByteUnpack 0.1.8 for Apple Silicon](https://github.com/eyedroot/byteunpack/releases/download/v0.1.8/ByteUnpack-0.1.8-macOS-arm64.zip) · [Release notes and checksum](https://github.com/eyedroot/byteunpack/releases/tag/v0.1.8)
+[Download ByteUnpack 0.1.9 for Apple Silicon](https://github.com/eyedroot/byteunpack/releases/download/v0.1.9/ByteUnpack-0.1.9-macOS-arm64.zip) · [Release notes and checksum](https://github.com/eyedroot/byteunpack/releases/tag/v0.1.9)
 
 Requires macOS 14 or later. Extract `ByteUnpack.app` from the ZIP, move it to Applications, and open it. The app is signed with Developer ID Application and includes its Apple notarization ticket.
 
@@ -34,6 +34,7 @@ Open **Run Code** in the sidebar to edit and run a sample or paste your own snip
 
 - **⌘E** opens recent tabs, ordered by last use. Type a tab name or tool, or use the arrow keys and Return.
 - **⌘K** finds tools and commands. **⌘,** opens the Settings window.
+- **Settings → Appearance → Language** switches the interface between English, Korean, Japanese, Simplified Chinese, Traditional Chinese, and Arabic. English is the default.
 - **Quick Panel** in the menu bar opens a floating editor with automatic format detection and a tool picker. On macOS, enable **Open Quick Panel with ⌘C twice** in **Settings → General**, grant Input Monitoring, then hold **⌘** and press **C** twice on selected text.
 - **⌘↵** runs the current tool. **⌘⇧V** pastes input, **⌘⇧C** copies output, and **⌘S** saves it.
 - **⌘1** switches to a single pane, **⌘2** splits side by side, and **⌘3** stacks the panes. Drag the divider to resize the panes.
@@ -141,7 +142,7 @@ bash verification/check-encoding.sh
 
 ## Project status
 
-The catalog covers all 47 tools named in the DevUtils 1.17.0 demo. See the feature tracker for supported options and differences from DevUtils. These translations cover the README. The app interface is in English. [Feature tracker](docs/devutils-coverage.md)
+The catalog covers all 47 tools named in the DevUtils 1.17.0 demo. See the feature tracker for supported options and differences from DevUtils. [Feature tracker](docs/devutils-coverage.md)
 
 If ByteUnpack is useful in your workflow, star the repository to save it for later.
 

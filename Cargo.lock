@@ -312,7 +312,7 @@ dependencies = [
 
 [[package]]
 name = "byteunpack-cli"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "byteunpack-core",
  "clap",
@@ -320,7 +320,7 @@ dependencies = [
 
 [[package]]
 name = "byteunpack-core"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "ammonia",
  "base64",
