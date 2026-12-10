@@ -1,9 +1,9 @@
-# ByteUnpack 작업 지침
+# ByteUnpack Contributor Guidelines
 
-## UI 변경
+## UI Changes
 
-- UI를 추가하거나 수정하기 전에 [디자인 시스템](docs/design-system.md)을 읽고, 기존 디자인 토큰과 공용 컴포넌트를 사용한다.
+- Before adding or changing UI, read the design system and use the existing design tokens and shared components. [Design system](docs/design-system.md)
 
-## 버전
+## Versioning
 
-- 개발 중 앱 버전은 `0.1.0`으로 유지한다. 별도 요청이 있을 때만 npm, Tauri, Cargo 버전을 함께 변경한다.
+- Keep the app version at `0.1.0` during development. Update the npm, Tauri, and Cargo versions together when explicitly requested.
