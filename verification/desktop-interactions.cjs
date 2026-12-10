@@ -431,7 +431,8 @@ test("Quick Panel shortcut is opt-in and the panel opens without Input Monitorin
     const shortcut = settings.getByRole("checkbox", { name: /Open Quick Panel with/ });
     await shortcut.waitFor();
     assert.equal(await shortcut.isChecked(), false);
-    await shortcut.check();
+    await shortcut.click();
+    await shortcut.and(settings.locator(":checked")).waitFor();
     await settings.getByText(/Input Monitoring/, { exact: false }).waitFor();
     assert.equal(bridge.quickPanelShortcut.listening, false);
     const openSystemSettings = settings.getByRole("button", { name: "Open System Settings", exact: true });
@@ -447,7 +448,8 @@ test("Quick Panel shortcut is opt-in and the panel opens without Input Monitorin
     bridge.quickPanelShortcut.listening = true;
     await settings.evaluate(() => window.dispatchEvent(new Event("focus")));
     await openSystemSettings.waitFor({ state: "hidden" });
-    await shortcut.uncheck();
+    await shortcut.click();
+    await shortcut.and(settings.locator(":not(:checked)")).waitFor();
     assert.equal(bridge.quickPanelShortcut.enabled, false);
   });
 });
