@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { useI18n } from "./i18n";
 
 type ShortcutStatus = {
   supported: boolean;
@@ -9,6 +10,7 @@ type ShortcutStatus = {
 };
 
 export function QuickPanelSettings() {
+  const { t } = useI18n();
   const [status, setStatus] = useState<ShortcutStatus | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -42,26 +44,26 @@ export function QuickPanelSettings() {
     <>
       <div className="preferences-row">
         <span>
-          <strong>Quick Panel</strong>
-          <small>Open a floating window to format or inspect pasted text.</small>
+          <strong>{t("Quick Panel")}</strong>
+          <small>{t("Open a floating window to format or inspect pasted text.")}</small>
           {error && <small role="alert">{error}</small>}
         </span>
         <button type="button" onClick={() => void invoke("open_quick_panel")
           .catch((reason) => setError(String(reason)))}>
-          Open Quick Panel
+          {t("Open Quick Panel")}
         </button>
       </div>
       {status?.supported && (
         <>
           <label className="preferences-row">
             <span>
-              <strong>Open Quick Panel with ⌘C twice</strong>
-              <small>Hold ⌘ and press C twice to bring in selected text.</small>
+              <strong>{t("Open Quick Panel with ⌘C twice")}</strong>
+              <small>{t("Hold ⌘ and press C twice to bring in selected text.")}</small>
               {status.enabled && !status.listening && (
                 <small role="status">
                   {status.permitted
-                    ? "The copy shortcut could not start. Try restarting ByteUnpack."
-                    : "Allow ByteUnpack in System Settings → Privacy & Security → Input Monitoring."}
+                    ? t("The copy shortcut could not start. Try restarting ByteUnpack.")
+                    : t("Allow ByteUnpack in System Settings → Privacy & Security → Input Monitoring.")}
                 </small>
               )}
             </span>
@@ -74,12 +76,12 @@ export function QuickPanelSettings() {
           </label>
           {status.enabled && !status.permitted && (
             <div className="preferences-row">
-              <span><small>The shortcut starts after permission is granted.</small></span>
+              <span><small>{t("The shortcut starts after permission is granted.")}</small></span>
               <button type="button" disabled={pending} onClick={() => {
                 setError("");
                 void invoke("open_input_monitoring_settings").catch((reason) => setError(String(reason)));
               }}>
-                Open System Settings
+                {t("Open System Settings")}
               </button>
             </div>
           )}

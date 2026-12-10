@@ -34,6 +34,8 @@ async function withApp(test, {
   workspaceTabs = [],
   workspaceFiles = [],
   phpRuntimeFixtures = false,
+  locale = "en-US",
+  language,
 } = {}) {
   const dist = path.join(root, "dist");
   const files = [
@@ -52,6 +54,7 @@ async function withApp(test, {
   try {
     const context = await browser.newContext({
       viewport: { width: 1350, height: 850 },
+      locale,
     });
     context.setDefaultTimeout(5000);
     const bridge = {
@@ -114,6 +117,8 @@ async function withApp(test, {
         switch (command) {
           case "run_tool":
             return runTool(args);
+          case "set_native_language":
+            return;
           case "take_workspace_files":
             return bridge.workspaceFiles.splice(0, 4);
           case "node_runner_status":
@@ -256,12 +261,12 @@ async function withApp(test, {
         }
       },
     );
-    await context.addInitScript((restoreWorkspace) => {
+    await context.addInitScript(({ restoreWorkspace, language }) => {
       if (location.origin !== "http://byteunpack.test") return;
       if (!localStorage.getItem("byteunpack-preferences")) {
         localStorage.setItem(
           "byteunpack-preferences",
-          JSON.stringify({ autoRun: false, autoUpdate: false, restoreWorkspace }),
+          JSON.stringify({ autoRun: false, autoUpdate: false, restoreWorkspace, language }),
         );
       }
       const callbacks = new Map(),
@@ -305,7 +310,7 @@ async function withApp(test, {
       window.addEventListener("fixture-channel", ({ detail }) =>
         callbacks.get(detail.callbackId)?.(detail)
       );
-    }, restoreWorkspace);
+    }, { restoreWorkspace, language });
     const page = await context.newPage();
     await page.goto(url);
     await page.getByRole("tab").first().waitFor();

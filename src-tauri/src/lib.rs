@@ -2,6 +2,7 @@ mod drag;
 mod file_associations;
 mod fonts;
 mod input_monitoring_settings;
+mod native_language;
 mod node_runner;
 #[cfg(target_os = "macos")]
 mod quick_copy;
@@ -85,6 +86,7 @@ pub fn run() {
             let panel = MenuItem::with_id(app, "quick-panel", "Quick Panel", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit ByteUnpack", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open, &panel, &quit])?;
+            app.manage(native_language::NativeMenu { open, panel, quit });
             let mut tray = TrayIconBuilder::new()
                 .menu(&menu)
                 .show_menu_on_left_click(false)
@@ -150,6 +152,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             run_tool,
+            native_language::set_native_language,
             node_runner::node_runner_status,
             node_runner::node_runner_run,
             workspace_files::take_workspace_files,

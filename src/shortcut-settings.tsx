@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { useI18n } from "./i18n";
 import {
   bindingFromEvent,
   defaultShortcuts,
@@ -43,6 +44,7 @@ export function ShortcutSettings({
   shortcuts,
   onChange,
 }: ShortcutSettingsProps) {
+  const { t } = useI18n();
   const [recording, setRecording] = useState<ShortcutAction | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -64,7 +66,7 @@ export function ShortcutSettings({
       );
       onChange(next);
       setRecording(null);
-      setNotice(binding ? "Shortcut saved." : "Shortcut cleared.");
+      setNotice(binding ? t("Shortcut saved.") : t("Shortcut cleared."));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -79,9 +81,9 @@ export function ShortcutSettings({
     setPending(true);
     try {
       onChange(await restoreDefaultShortcuts(setGlobalShortcut));
-      setNotice("Shortcuts restored to defaults.");
+      setNotice(t("Shortcuts restored to defaults."));
     } catch (reason) {
-      setError(`Could not restore shortcuts: ${String(reason)}`);
+      setError(t("Could not restore shortcuts: {error}", { error: String(reason) }));
     } finally {
       setPending(false);
     }
@@ -131,14 +133,13 @@ export function ShortcutSettings({
     <section className="shortcut-settings" aria-labelledby="shortcuts-title">
       <div className="shortcut-heading">
         <div>
-          <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+          <h2 id="shortcuts-title">{t("Keyboard shortcuts")}</h2>
           <p>
-            Click a shortcut and press a key combination. Press Escape to
-            cancel.
+            {t("Click a shortcut and press a key combination. Press Escape to cancel.")}
           </p>
         </div>
         <button type="button" onClick={() => void reset()} disabled={pending}>
-          Reset
+          {t("Reset")}
         </button>
       </div>
       <p
@@ -149,20 +150,21 @@ export function ShortcutSettings({
         {error || notice}
       </p>
       {groups.map((group) => (
-        <section className="shortcut-group" key={group} aria-label={group}>
-          <h3>{group}</h3>
+        <section className="shortcut-group" key={group} aria-label={t(group)}>
+          <h3>{t(group)}</h3>
           {shortcutDefinitions
             .filter((item) => item.group === group)
             .map((item) => (
               <div className="shortcut-row" key={item.id}>
                 <label htmlFor={`shortcut-${item.id}`}>
-                  {item.label}
-                  {item.scope === "global" && <small>Global</small>}
+                  {t(item.label)}
+                  {item.scope === "global" && <small>{t("Global")}</small>}
                 </label>
                 <div className="shortcut-controls">
                   <input
                     id={`shortcut-${item.id}`}
                     type="text"
+                    dir="ltr"
                     readOnly
                     value={
                       recording === item.id
@@ -170,7 +172,7 @@ export function ShortcutSettings({
                         : displayShortcut(shortcuts[item.id])
                     }
                     placeholder={
-                      recording === item.id ? "Press shortcut…" : "Click to set"
+                      recording === item.id ? t("Press shortcut…") : t("Click to set")
                     }
                     disabled={pending}
                     aria-describedby={
@@ -199,9 +201,9 @@ export function ShortcutSettings({
                     type="button"
                     onClick={() => void assign(item.id, null)}
                     disabled={pending || shortcuts[item.id] === null}
-                    aria-label={`Clear ${item.label} shortcut`}
+                    aria-label={t("Clear {name} shortcut", { name: t(item.label) })}
                   >
-                    Clear
+                    {t("Clear")}
                   </button>
                 </div>
               </div>
@@ -209,7 +211,7 @@ export function ShortcutSettings({
         </section>
       ))}
       <p id="shortcut-instructions" className="shortcut-instructions">
-        Press Backspace to clear a shortcut, or use the Clear button.
+        {t("Press Backspace to clear a shortcut, or use the Clear button.")}
       </p>
     </section>
   );

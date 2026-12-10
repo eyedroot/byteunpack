@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useI18n, defaultLanguage, languageOptions, normalizeLanguage, type LanguagePreference } from "./i18n";
 import { emit, listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import {
@@ -14,6 +15,7 @@ import { ThemePreview } from "./theme-preview";
 import { version as APP_VERSION } from "../package.json";
 
 export type Preferences = {
+  language: LanguagePreference;
   theme: "system" | "light" | "dark";
   lightTheme: "paper" | "glacier" | "sand";
   darkTheme: "graphite" | "midnight" | "forest";
@@ -27,6 +29,7 @@ export type Preferences = {
 };
 
 export const defaultPreferences: Preferences = {
+  language: defaultLanguage,
   theme: "system",
   lightTheme: "paper",
   darkTheme: "graphite",
@@ -99,6 +102,7 @@ export function normalizePreferences(value: unknown): Preferences {
       ? Math.min(24, Math.max(10, Math.round(source.fontSize)))
       : defaultPreferences.fontSize;
   return {
+    language: normalizeLanguage(source.language),
     theme,
     lightTheme,
     darkTheme,
@@ -370,6 +374,7 @@ export function useAutomaticUpdates(enabled: boolean) {
 }
 
 export function PreferencesWindow() {
+  const { t } = useI18n();
   const { preferences, updatePreferences } = usePreferences();
   const resolvedTheme = useResolvedTheme(preferences.theme);
   const activePalette = paletteForTheme(preferences, resolvedTheme);
@@ -450,25 +455,25 @@ export function PreferencesWindow() {
     <main className="preferences-shell">
       <header className="preferences-header" data-tauri-drag-region>
         <div data-tauri-drag-region>
-          <h1>Settings</h1>
+          <h1>{t("Settings")}</h1>
         </div>
       </header>
 
       <div className="preferences-layout">
-        <nav className="preferences-nav" aria-label="Settings sections">
+        <nav className="preferences-nav" aria-label={t("Settings sections")}>
           <button
             type="button"
             aria-current={activePanel === "appearance" ? "page" : undefined}
             onClick={() => setActivePanel("appearance")}
           >
-            Appearance
+            {t("Appearance")}
           </button>
           <button
             type="button"
             aria-current={activePanel === "behavior" ? "page" : undefined}
             onClick={() => setActivePanel("behavior")}
           >
-            General
+            {t("General")}
           </button>
           {/Mac/i.test(navigator.platform) && (
             <button
@@ -476,7 +481,7 @@ export function PreferencesWindow() {
               aria-current={activePanel === "associations" ? "page" : undefined}
               onClick={() => setActivePanel("associations")}
             >
-              File Associations
+              {t("File Associations")}
             </button>
           )}
           <button
@@ -484,7 +489,7 @@ export function PreferencesWindow() {
             aria-current={activePanel === "shortcuts" ? "page" : undefined}
             onClick={() => setActivePanel("shortcuts")}
           >
-            Keyboard shortcuts
+            {t("Keyboard shortcuts")}
           </button>
         </nav>
         <div className="preferences-content">
@@ -493,11 +498,26 @@ export function PreferencesWindow() {
               className="preferences-section"
               aria-labelledby="appearance-title"
             >
-              <h2 id="appearance-title">Appearance</h2>
+              <h2 id="appearance-title">{t("Appearance")}</h2>
               <label className="preferences-row">
                 <span>
-                  <strong>Theme</strong>
-                  <small>Follow macOS or choose a theme.</small>
+                  <strong>{t("Language")}</strong>
+                  <small>{t("Choose the language used in ByteUnpack.")}</small>
+                </span>
+                <select value={preferences.language} onChange={(event) =>
+                  updatePreferences({ language: normalizeLanguage(event.currentTarget.value) })
+                }>
+                  {languageOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.value === "system" ? t("System") : option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="preferences-row">
+                <span>
+                  <strong>{t("Theme")}</strong>
+                  <small>{t("Follow macOS or choose a theme.")}</small>
                 </span>
                 <select
                   value={preferences.theme}
@@ -507,9 +527,9 @@ export function PreferencesWindow() {
                     })
                   }
                 >
-                  <option value="system">System</option>
-                  <option value="light">Light</option>
-                  <option value="dark">Dark</option>
+                  <option value="system">{t("System")}</option>
+                  <option value="light">{t("Light")}</option>
+                  <option value="dark">{t("Dark")}</option>
                 </select>
               </label>
               <ThemePreview
@@ -520,10 +540,10 @@ export function PreferencesWindow() {
               <div className="preferences-row preferences-font-row">
                 <span>
                   <strong>
-                    <label htmlFor="editor-font">Editor font</label>
+                    <label htmlFor="editor-font">{t("Editor font")}</label>
                   </strong>
                   <small>
-                    Choose an installed font or enter its family name.
+                    {t("Choose an installed font or enter its family name.")}
                   </small>
                 </span>
                 <div className="preferences-font-control">
@@ -532,7 +552,7 @@ export function PreferencesWindow() {
                     type="text"
                     list="installed-editor-fonts"
                     value={fontInput}
-                    placeholder="System monospace"
+                    placeholder={t("System monospace")}
                     autoComplete="off"
                     onChange={(event) => {
                       const value = event.currentTarget.value;
@@ -579,15 +599,15 @@ export function PreferencesWindow() {
                   {fontStatus === "unavailable" &&
                     fontInput === preferences.fontFamily && (
                       <small role="status">
-                        Font unavailable. Using a fallback font.
+                        {t("Font unavailable. Using a fallback font.")}
                       </small>
                     )}
                 </div>
               </div>
               <label className="preferences-row">
                 <span>
-                  <strong>Editor font size</strong>
-                  <small>10–24 points</small>
+                  <strong>{t("Editor font size")}</strong>
+                  <small>{t("10–24 points")}</small>
                 </span>
                 <input
                   className="preferences-number"
@@ -605,8 +625,8 @@ export function PreferencesWindow() {
               </label>
               <label className="preferences-row">
                 <span>
-                  <strong>Editor layout</strong>
-                  <small>Arrange input and output panes.</small>
+                  <strong>{t("Editor layout")}</strong>
+                  <small>{t("Arrange input and output panes.")}</small>
                 </span>
                 <select
                   value={preferences.layout}
@@ -616,9 +636,9 @@ export function PreferencesWindow() {
                     })
                   }
                 >
-                  <option value="horizontal">Side by side</option>
-                  <option value="vertical">Top and bottom</option>
-                  <option value="single">Single pane</option>
+                  <option value="horizontal">{t("Side by side")}</option>
+                  <option value="vertical">{t("Top and bottom")}</option>
+                  <option value="single">{t("Single pane")}</option>
                 </select>
               </label>
             </section>
@@ -627,12 +647,12 @@ export function PreferencesWindow() {
               className="preferences-section"
               aria-labelledby="behavior-title"
             >
-              <h2 id="behavior-title">Behavior</h2>
+              <h2 id="behavior-title">{t("Behavior")}</h2>
               <QuickPanelSettings />
               <label className="preferences-row">
                 <span>
-                  <strong>Run automatically</strong>
-                  <small>Update results as you type.</small>
+                  <strong>{t("Run automatically")}</strong>
+                  <small>{t("Update results as you type.")}</small>
                 </span>
                 <input
                   type="checkbox"
@@ -644,8 +664,8 @@ export function PreferencesWindow() {
               </label>
               <label className="preferences-row">
                 <span>
-                  <strong>Restore tabs on launch</strong>
-                  <small>Save open tabs and their contents on this device.</small>
+                  <strong>{t("Restore tabs on launch")}</strong>
+                  <small>{t("Save open tabs and their contents on this device.")}</small>
                 </span>
                 <input
                   type="checkbox"
@@ -657,8 +677,8 @@ export function PreferencesWindow() {
               </label>
               <label className="preferences-row">
                 <span>
-                  <strong>Check for updates automatically</strong>
-                  <small>Check at startup and hourly while ByteUnpack is open.</small>
+                  <strong>{t("Check for updates automatically")}</strong>
+                  <small>{t("Check at startup and hourly while ByteUnpack is open.")}</small>
                 </span>
                 <input
                   type="checkbox"
@@ -670,23 +690,23 @@ export function PreferencesWindow() {
               </label>
               <div className="preferences-row">
                 <span>
-                  <strong>Updates</strong>
+                  <strong>{t("Updates")}</strong>
                   <small aria-live="polite">
                     {updateError
-                      ? `Could not check for updates: ${updateError}`
+                      ? t("Could not check for updates: {error}", { error: updateError })
                       : update?.updateAvailable
-                        ? `Version ${update.latest} is available. You have ${update.current}.`
+                        ? t("Version {latest} is available. You have {current}.", { latest: update.latest ?? "", current: update.current })
                         : update && !update.latest
-                          ? `No published releases found. Current version: ${update.current}.`
+                          ? t("No published releases found. Current version: {current}.", { current: update.current })
                           : update
-                            ? `You are up to date (${update.current}).`
-                            : "Check GitHub for the latest release."}
+                            ? t("You are up to date ({current}).", { current: update.current })
+                            : t("Check GitHub for the latest release.")}
                   </small>
                 </span>
                 <div className="preferences-actions">
                   {update?.updateAvailable && update.releaseUrl && (
                     <button type="button" onClick={() => void openReleases()}>
-                      View release
+                      {t("View release")}
                     </button>
                   )}
                   <button
@@ -694,7 +714,7 @@ export function PreferencesWindow() {
                     disabled={checking}
                     onClick={() => void checkForUpdates()}
                   >
-                    {checking ? "Checking…" : "Check now"}
+                    {checking ? t("Checking…") : t("Check now")}
                   </button>
                 </div>
               </div>

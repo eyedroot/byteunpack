@@ -2,6 +2,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "./design-system/components";
 import type { UpdateResult } from "./preferences";
+import { useI18n } from "./i18n";
 import "./update-dialog.css";
 
 type Progress = { downloaded: number; total: number | null };
@@ -32,6 +33,7 @@ export function UpdateDialog({
   onClose: () => void;
   beforeInstall: () => Promise<void>;
 }) {
+  const { t, formatNumber } = useI18n();
   const dialog = useRef<HTMLDialogElement>(null);
   const request = useRef<string | null>(null);
   const [offer] = useState(update);
@@ -128,36 +130,36 @@ export function UpdateDialog({
         <header>
           <img src="/update-icon.png" alt="" />
           <div>
-            <h2 id="update-dialog-title">{titles[stage]}</h2>
-            <p>Version {offer.current} → {offer.latest?.replace(/^v/, "")}</p>
+            <h2 id="update-dialog-title">{t(titles[stage])}</h2>
+            <p>{t("Version {current} → {latest}", { current: offer.current, latest: offer.latest?.replace(/^v/, "") ?? "" })}</p>
           </div>
         </header>
         {stage === "available" && offer.notes && (
           <section className="update-notes">
-            <strong>What’s new</strong>
+            <strong>{t("What’s new")}</strong>
             <p>{offer.notes}</p>
           </section>
         )}
         {stage === "downloading" && (
           <div>
             <div className="update-progress-label">
-              <span>Downloading update</span>
-              <span>{percent === null ? "" : `${percent}%`}</span>
+              <span>{t("Downloading update")}</span>
+              <span>{percent === null ? "" : `${formatNumber(percent)}%`}</span>
             </div>
             <progress
-              aria-label="Update download progress"
+              aria-label={t("Update download progress")}
               max={100}
               value={percent ?? undefined}
             />
           </div>
         )}
         {error && <p role="alert" className="update-error">{error}</p>}
-        <p>{descriptions[stage]}</p>
+        <p>{t(descriptions[stage])}</p>
       </div>
       <footer>
         {stage !== "installing" && (
           <Button variant="outlined" disabled={canceling} onClick={() => void cancel()}>
-            {stage === "downloading" ? "Cancel" : stage === "installed" ? "Close" : "Later"}
+            {stage === "downloading" ? t("Cancel") : stage === "installed" ? t("Close") : t("Later")}
           </Button>
         )}
         {stage === "available" && (
@@ -169,12 +171,12 @@ export function UpdateDialog({
               else void invoke("open_releases").catch((reason) => setError(String(reason)));
             }}
           >
-            {offer.canInstall ? "Download Update" : "View release"}
+            {offer.canInstall ? t("Download Update") : t("View release")}
           </Button>
         )}
         {stage === "ready" && (
           <Button variant="primary" disabled={canceling} onClick={() => void install()}>
-            Install and Restart
+            {t("Install and Restart")}
           </Button>
         )}
       </footer>

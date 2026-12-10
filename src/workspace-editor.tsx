@@ -4,6 +4,7 @@ import { setDiagnostics } from "@codemirror/lint";
 import type { EditorView } from "@codemirror/view";
 import type { EditorSessions } from "./editor-session";
 import { editorDiagnostics } from "./runner-editor";
+import { useEditorLocalization } from "./editor-search";
 import type { RunnerDiagnostic } from "./runner-diagnostics";
 
 type WorkspaceEditorProps = ReactCodeMirrorProps & {
@@ -19,10 +20,12 @@ export function WorkspaceEditor({
   onUpdate,
   onCreateEditor,
   diagnostics,
+  extensions = [],
   ...props
 }: WorkspaceEditorProps) {
   const [initialState] = useState(() => sessions.restore(sessionKey, value));
   const [view, setView] = useState<EditorView>();
+  const localization = useEditorLocalization();
   useEffect(() => {
     if (!view || diagnostics === undefined || view.state.doc.toString() !== value) return;
     view.dispatch(setDiagnostics(view.state, editorDiagnostics(view.state, diagnostics)));
@@ -30,6 +33,7 @@ export function WorkspaceEditor({
   return (
     <CodeMirror
       {...props}
+      extensions={[...extensions, ...localization]}
       value={value}
       initialState={initialState}
       onCreateEditor={(created, state) => {

@@ -11,6 +11,8 @@ import { editorThemes } from "./editor-theme";
 import { editorFontCss, paletteForTheme, usePreferences, useResolvedTheme } from "./preferences";
 import { detectQuickTool, quickAutoRunLimit, quickTools } from "./quick-classifier";
 import { secondaryInput } from "./tool-options";
+import { useI18n } from "./i18n";
+import { useEditorLocalization } from "./editor-search";
 import "./quick-panel.css";
 
 const editorSetup = {
@@ -27,6 +29,8 @@ function clampPaneShare(value: number) {
 }
 
 export function QuickPanel() {
+  const { t, direction, formatNumber } = useI18n();
+  const localizedEditor = useEditorLocalization();
   const { preferences } = usePreferences();
   const theme = useResolvedTheme(preferences.theme);
   const [input, setInput] = useState("");
@@ -47,15 +51,18 @@ export function QuickPanel() {
     : tool?.modes[0].value ?? "";
   const inputExtensions = useMemo(() => [
     EditorView.lineWrapping,
-    EditorView.contentAttributes.of({ "aria-label": "Quick Panel input" }),
+    EditorView.contentAttributes.of({ "aria-label": t("Quick Panel input") }),
+    ...localizedEditor,
     ...(tool ? editorLanguage(tool.id, actualMode, "input") : []),
-  ], [tool, actualMode]);
+  ], [tool, actualMode, t, localizedEditor]);
   const outputExtensions = useMemo(() => [
     EditorView.lineWrapping,
-    EditorView.contentAttributes.of({ "aria-label": "Quick Panel output" }),
+    EditorView.contentAttributes.of({ "aria-label": t("Quick Panel output") }),
+    ...localizedEditor,
     ...(tool ? editorLanguage(tool.id, actualMode, "output") : []),
-  ], [tool, actualMode]);
-  const detectionLabel = detected ? ` · ${quickTools.find((item) => item.id === detected)?.name}` : "";
+  ], [tool, actualMode, t, localizedEditor]);
+  const detectedTool = quickTools.find((item) => item.id === detected);
+  const detectionLabel = detectedTool ? ` · ${t(detectedTool.name)}` : "";
   const canRun = Boolean(tool && input.trim());
   const largeInput = input.length > quickAutoRunLimit;
 
@@ -173,7 +180,7 @@ export function QuickPanel() {
     if (!panes.current || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
     const bounds = panes.current.getBoundingClientRect();
     const dividerWidth = event.currentTarget.getBoundingClientRect().width;
-    const inputWidth = event.clientX - bounds.left - dividerWidth / 2;
+    const inputWidth = (direction === "rtl" ? bounds.right - event.clientX : event.clientX - bounds.left) - dividerWidth / 2;
     setInputPaneShare(clampPaneShare(100 * inputWidth / (bounds.width - dividerWidth)));
   }
 
@@ -188,39 +195,39 @@ export function QuickPanel() {
       <header className="quick-header" data-tauri-drag-region>
         <div className="quick-title" data-tauri-drag-region>
           <img src="/update-icon.png" alt="" data-tauri-drag-region />
-          <h1 data-tauri-drag-region>Quick Panel</h1>
+          <h1 data-tauri-drag-region>{t("Quick Panel")}</h1>
         </div>
-        <IconButton aria-label="Close Quick Panel" onClick={hide}><X /></IconButton>
+        <IconButton aria-label={t("Close Quick Panel")} onClick={hide}><X /></IconButton>
       </header>
       <div className="quick-toolbar">
         <label>
-          <span>Tool</span>
+          <span>{t("Tool")}</span>
           <select value={choice} onChange={(event) => {
             generation.current++;
             setChoice(event.target.value);
             setMode("");
           }}>
-            <option value="auto">Auto detect{detectionLabel}</option>
+            <option value="auto">{t("Auto detect")}{detectionLabel}</option>
             {quickTools.map((item) => (
-              <option key={item.id} value={item.id}>{item.name}</option>
+              <option key={item.id} value={item.id}>{t(item.name)}</option>
             ))}
           </select>
         </label>
         {tool && tool.modes.length > 1 && (
           <label>
-            <span>Operation</span>
+            <span>{t("Operation")}</span>
             <select value={actualMode} onChange={(event) => {
               generation.current++;
               setMode(event.target.value);
             }}>
               {tool.modes.map((item) => (
-                <option key={item.value} value={item.value}>{item.label}</option>
+                <option key={item.value} value={item.value}>{t(item.label)}</option>
               ))}
             </select>
           </label>
         )}
         <Button variant="primary" onClick={() => void run()} disabled={!canRun}>
-          <Play /> Run
+          <Play /> {t("Run")}
         </Button>
       </div>
       <div
@@ -231,10 +238,10 @@ export function QuickPanel() {
           "--quick-output-share": `${100 - inputPaneShare}fr`,
         } as CSSProperties}
       >
-        <section className="quick-pane quick-input-pane" aria-label="Input">
+        <section className="quick-pane quick-input-pane" aria-label={t("Input")}>
           <div className="quick-pane-title">
-            <strong>Input</strong>
-            <span>{input.length.toLocaleString()} characters</span>
+            <strong>{t("Input")}</strong>
+            <span>{t("{count} characters", { count: formatNumber(input.length) })}</span>
           </div>
           <CodeMirror
             value={input}
@@ -243,7 +250,7 @@ export function QuickPanel() {
             extensions={inputExtensions}
             onChange={changeInput}
             onCreateEditor={(view) => { editor.current = view; }}
-            placeholder="Paste text to detect its format"
+            placeholder={t("Paste text to detect its format")}
             autoFocus
             basicSetup={editorSetup}
           />
@@ -252,7 +259,7 @@ export function QuickPanel() {
           className="split-handle quick-divider"
           role="separator"
           tabIndex={0}
-          aria-label="Resize Quick Panel panes"
+          aria-label={t("Resize Quick Panel panes")}
           aria-orientation="vertical"
           aria-valuemin={minPaneShare}
           aria-valuemax={maxPaneShare}
@@ -264,15 +271,15 @@ export function QuickPanel() {
           onKeyDown={(event) => {
             if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
             event.preventDefault();
-            const step = event.key === "ArrowLeft" ? -5 : 5;
+            const step = (event.key === "ArrowLeft" ? -5 : 5) * (direction === "rtl" ? -1 : 1);
             setInputPaneShare((share) => clampPaneShare(share + step));
           }}
         />
-        <section className="quick-pane quick-output-pane" aria-label="Output">
+        <section className="quick-pane quick-output-pane" aria-label={t("Output")}>
           <div className="quick-pane-title">
-            <strong>Output</strong>
+            <strong>{t("Output")}</strong>
             <Button onClick={() => void copy()} disabled={output === null}>
-              {copied ? <Check /> : <Copy />}{copied ? "Copied" : "Copy"}
+              {copied ? <Check /> : <Copy />}{copied ? t("Copied") : t("Copy")}
             </Button>
           </div>
           <CodeMirror
@@ -283,14 +290,14 @@ export function QuickPanel() {
             editable={false}
             readOnly
             placeholder={choice === "auto" && input && !tool
-              ? "Choose a tool above to process this text"
-              : "The result appears here"}
+              ? t("Choose a tool above to process this text")
+              : t("The result appears here")}
             basicSetup={editorSetup}
           />
         </section>
       </div>
       {error && <div role="alert" className="quick-error">{error}</div>}
-      {largeInput && <div className="quick-hint">Large input · select a tool and press Run</div>}
+      {largeInput && <div className="quick-hint">{t("Large input · select a tool and press Run")}</div>}
     </main>
   );
 }

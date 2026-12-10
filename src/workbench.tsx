@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useI18n } from "./i18n";
 import CodeMirror from "@uiw/react-codemirror";
 import { EditorView } from "@codemirror/view";
 import { Check, ChevronRight, ClipboardPaste, Copy, Play, X } from "lucide-react";
@@ -10,7 +11,7 @@ import { diffLineDecorations, parseDiffLines } from "./inline-diff";
 import { WorkspaceEditor } from "./workspace-editor";
 import { ToolIcon } from "./tool-icon";
 import { ColorPreview } from "./color-preview";
-import { editorSearchKeys } from "./editor-search";
+import { editorSearchKeys, useEditorLocalization } from "./editor-search";
 import { editorLanguage } from "./editor-language";
 import { runnerEditorExtensions } from "./runner-editor";
 import type { ShortcutAction } from "./shortcuts";
@@ -63,8 +64,6 @@ type WorkbenchProps = {
 export const maxAutoRunCharacters = 100_000;
 const textEditorExtensions = [EditorView.lineWrapping, editorSearchKeys];
 const noRunnerDiagnostics = [] as const;
-const outputAccessibility = EditorView.contentAttributes.of({ "aria-label": "Output", tabindex: "0" });
-const textOutputExtensions = [...textEditorExtensions, outputAccessibility];
 const outputEditorSetup = {
   lineNumbers: true,
   foldGutter: false,
@@ -79,6 +78,8 @@ const previewHeader = `<!doctype html><meta charset="utf-8">
   pre{overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #999;padding:.3rem}</style>`;
 
 export function Workbench({ tab, groupId, context }: WorkbenchProps) {
+  const { t, direction: textDirection, formatNumber } = useI18n();
+  const editorLocalization = useEditorLocalization();
   const {
     groups, groupViews, layout, visiblePane, paneRatios, editTab, runManually, phpStatus, cancelPhp,
     rustStatus, rustVersions, cancelRust, nodeBusy,
@@ -136,7 +137,9 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
     const position =
       direction === "vertical"
         ? (event.clientY - bounds.top) / bounds.height
-        : (event.clientX - bounds.left) / bounds.width;
+        : textDirection === "rtl"
+          ? (bounds.right - event.clientX) / bounds.width
+          : (event.clientX - bounds.left) / bounds.width;
     setPaneRatios((ratios) => ({
       ...ratios,
       [groupId]: Math.max(20, Math.min(80, position * 100)),
@@ -155,10 +158,10 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
     : layout;
   const activePane = splitWorkspace ? groupView : visiblePane;
   const paneChoices: { value: PaneView; label: string }[] = [
-    { value: "input", label: tab.toolId === "diff" ? "Original" : "Input" },
-    { value: "output", label: tab.toolId === "diff" ? "Changed" : "Output" },
+    { value: "input", label: t(tab.toolId === "diff" ? "Original" : "Input") },
+    { value: "output", label: t(tab.toolId === "diff" ? "Changed" : "Output") },
   ];
-  if (splitWorkspace) paneChoices.push({ value: "both", label: "Both" });
+  if (splitWorkspace) paneChoices.push({ value: "both", label: t("Both") });
   const split = paneRatios[groupId] ?? 50;
   const {
     id: activeId,
@@ -233,8 +236,8 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
             <ToolIcon toolId={selected.id} />
           </div>
           <div className="tool-title">
-            <h1>{selected.name}</h1>
-            {!splitWorkspace && <p>{selected.description}</p>}
+            <h1>{t(selected.name)}</h1>
+            {!splitWorkspace && <p>{t(selected.description)}</p>}
           </div>
         </div>
         <div className="run-actions">
@@ -243,21 +246,21 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
               className="run-status"
               role="status"
               title={
-                hasOutput ? "Showing the previous output" : "Changes are ready to run"
+                t(hasOutput ? "Showing the previous output" : "Changes are ready to run")
               }
             >
-              Modified
+              {t("Modified")}
             </span>
           )}
           {selectedId === "php-runner" && phpStatus[activeId] && (
-            <span role="status">{phpStatus[activeId]} PHP…</span>
+            <span role="status">{t(`${phpStatus[activeId]} {runtime}…`, { runtime: "PHP" })}</span>
           )}
           {selectedId === "php-runner" && phpStatus[activeId] && (
-            <Button onClick={() => cancelPhp(activeId)}>Cancel</Button>
+            <Button onClick={() => cancelPhp(activeId)}>{t("Cancel")}</Button>
           )}
-          {isRust && rustBusy && <span role="status">{rustBusy} Rust…</span>}
-          {isRust && rustBusy && <Button onClick={() => cancelRust(activeId)}>Cancel</Button>}
-          {runningNode && <span role="status">{installNode ? "Installing and running" : "Running"} Node.js…</span>}
+          {isRust && rustBusy && <span role="status">{t(`${rustBusy} {runtime}…`, { runtime: "Rust" })}</span>}
+          {isRust && rustBusy && <Button onClick={() => cancelRust(activeId)}>{t("Cancel")}</Button>}
+          {runningNode && <span role="status">{t(installNode ? "Installing and running Node.js…" : "Running Node.js…")}</span>}
           <Button
             variant="primary"
             className="run-button"
@@ -266,36 +269,36 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
             onClick={() => void run()}
           >
             <Play size={13} fill="currentColor" />
-            {installRust || installNode ? "Install & Run" : generating ? "Generate" : "Run"}
+            {t(installRust || installNode ? "Install & Run" : generating ? "Generate" : "Run")}
             {!installRust && !installNode && hint("runTool") && <kbd>{hint("runTool")}</kbd>}
           </Button>
         </div>
       </header>
       <div className="toolbar">
         {isNode && nodeAvailability?.version && <span className="rust-toolchain-status" role="status">Node {nodeAvailability.version}</span>}
-        {installNode && <span className="rust-toolchain-status" role="status">Downloads Node {nodeAvailability?.installVersion} for ByteUnpack</span>}
+        {installNode && <span className="rust-toolchain-status" role="status">{t("Downloads Node {version} for ByteUnpack", { version: nodeAvailability?.installVersion ?? "" })}</span>}
         {isNode && nodeAvailability?.error && (
           <>
             <span className="rust-toolchain-status" role="status">{nodeAvailability.error}</span>
-            <Button onClick={() => setNodeStatusAttempt((attempt) => attempt + 1)}>Retry Node check</Button>
+            <Button onClick={() => setNodeStatusAttempt((attempt) => attempt + 1)}>{t("Retry Node check")}</Button>
           </>
         )}
-        {isNode && nodeAvailability && !nodeAvailability.version && !nodeAvailability.installVersion && !nodeAvailability.error && <span className="rust-toolchain-status" role="status">Node.js installation is unavailable for this platform</span>}
+        {isNode && nodeAvailability && !nodeAvailability.version && !nodeAvailability.installVersion && !nodeAvailability.error && <span className="rust-toolchain-status" role="status">{t("Node.js installation is unavailable for this platform")}</span>}
         {isRust ? (
           <>
             <select
               className="mode-select"
-              aria-label="Rust version"
+              aria-label={t("Rust version")}
               value={mode === "stable" ? "stable" : "specific"}
               onChange={(event) => changeMode(event.target.value === "stable" ? "stable" : "1.85.1")}
             >
-              <option value="stable">Stable</option>
-              <option value="specific">Specific version</option>
+              <option value="stable">{t("Stable")}</option>
+              <option value="specific">{t("Specific version")}</option>
             </select>
             {mode !== "stable" && (
               <input
                 className="mode-select rust-version-input"
-                aria-label="Rust version number"
+                aria-label={t("Rust version number")}
                 placeholder="1.85.1"
                 value={mode}
                 onChange={(event) => changeMode(event.target.value)}
@@ -303,58 +306,58 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
             )}
             <select
               className="mode-select"
-              aria-label="Rust edition"
+              aria-label={t("Rust edition")}
               value={String(parameters.edition ?? "2024")}
               onChange={(event) => editTab(activeId, { parameters: { ...parameters, edition: event.target.value } })}
             >
-              <option value="2024">Edition 2024</option>
-              <option value="2021">Edition 2021</option>
+              <option value="2024">{t("Edition 2024")}</option>
+              <option value="2021">{t("Edition 2021")}</option>
             </select>
             {displayedRustVersion && <span className="rust-toolchain-status" role="status">Rust {displayedRustVersion}</span>}
-            {installRust && <span className="rust-toolchain-status" role="status">Downloads Rust for ByteUnpack</span>}
-            {!rustVersionValid && <span className="rust-toolchain-status" role="status">Enter a version from 1.85.0 onward</span>}
+            {installRust && <span className="rust-toolchain-status" role="status">{t("Downloads Rust for ByteUnpack")}</span>}
+            {!rustVersionValid && <span className="rust-toolchain-status" role="status">{t("Enter a version from 1.85.0 onward")}</span>}
             {rustReady?.error && <span className="rust-toolchain-status" role="status">{rustReady.error}</span>}
           </>
         ) : selected.modes.length > 5 ? (
           <select
             className="mode-select"
-            aria-label={selectedId === "php-runner" ? "PHP version" : "Operation"}
+            aria-label={t(selectedId === "php-runner" ? "PHP version" : "Operation")}
             value={mode}
             onChange={(event) => changeMode(event.target.value)}
           >
             {selected.modes.map((item) => (
               <option key={item.value} value={item.value}>
-                {item.label}
+                {t(item.label)}
               </option>
             ))}
           </select>
         ) : (
           <SegmentedControl
-            label="Operation"
+            label={t("Operation")}
             className="modes"
             value={mode}
-            options={selected.modes}
+            options={selected.modes.map((item) => ({ ...item, label: t(item.label) }))}
             onChange={changeMode}
           />
         )}
         {!splitWorkspace && (
           <select
             className="mode-select layout-select"
-            aria-label="Editor layout"
+            aria-label={t("Editor layout")}
             value={layout}
             onChange={(event) =>
               changeLayout(event.target.value as typeof layout)
             }
           >
-            <option value="horizontal">Side by side</option>
-            <option value="vertical">Stacked</option>
-            <option value="single">Single pane</option>
+            <option value="horizontal">{t("Side by side")}</option>
+            <option value="vertical">{t("Stacked")}</option>
+            <option value="single">{t("Single pane")}</option>
           </select>
         )}
         {(splitWorkspace || layout === "single") && (
           <SegmentedControl
             className="single-pane-tabs"
-            label="Visible pane"
+            label={t("Visible pane")}
             value={activePane}
             options={paneChoices}
             onChange={(view) => {
@@ -377,7 +380,7 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
       />
       {suggestions?.tabId === activeId && (
         <div className="suggestions">
-          <span>Looks like</span>
+          <span>{t("Looks like")}</span>
           {suggestions.toolIds.map((id) => (
             <button
               key={id}
@@ -390,13 +393,13 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
                 )
               }
             >
-              {tools.find((tool) => tool.id === id)?.name}
+              {t(tools.find((tool) => tool.id === id)?.name ?? "")}
               <ChevronRight size={12} />
             </button>
           ))}
           <button
             className="suggest-close"
-            aria-label="Dismiss suggestions"
+            aria-label={t("Dismiss suggestions")}
             onClick={() => setSuggestions(null)}
           >
             <X size={14} />
@@ -415,7 +418,7 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
       >
         <div className="pane input-pane">
           <div className="pane-title">
-            <div>{selected.id === "diff" ? "Original" : "Input"}</div>
+            <div>{t(selected.id === "diff" ? "Original" : "Input")}</div>
             <div className="pane-actions">
               <Button
                 onClick={(event) =>
@@ -426,14 +429,14 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
                 }
                 title={
                   hint("openFile")
-                    ? `Open file (${hint("openFile")})`
-                    : "Open file"
+                    ? `${t("Open file")} (${hint("openFile")})`
+                    : t("Open file")
                 }
               >
-                Open file
+                {t("Open file")}
               </Button>
               <Button onClick={() => void paste()}>
-                <ClipboardPaste size={14} /> Paste
+                <ClipboardPaste size={14} /> {t("Paste")}
               </Button>
               <IconButton
                 className="clear-input"
@@ -441,13 +444,13 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
                   editTab(activeId, { input: "" });
                   setSuggestions(null);
                 }}
-                aria-label="Clear input"
+                aria-label={t("Clear input")}
               >
                 <X />
               </IconButton>
             </div>
           </div>
-          <div className="editor">
+          <div className="editor" dir="ltr">
             <WorkspaceEditor
               key={inputSessionKey}
               sessionKey={inputSessionKey}
@@ -464,11 +467,11 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
                   : []),
                 EditorView.contentAttributes.of({
                   "aria-label":
-                    selected.id === "diff" ? "Original input" : "Input",
+                    t(selected.id === "diff" ? "Original input" : "Input"),
                 }),
               ]}
               onChange={applyInput}
-              placeholder={selected.placeholder}
+              placeholder={t(selected.placeholder)}
               basicSetup={{
                 foldGutter: false,
                 searchKeymap: false,
@@ -478,7 +481,7 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
             />
           </div>
           <div className="pane-bottom">
-            {input.length.toLocaleString()} characters
+            {t("{count} characters", { count: formatNumber(input.length) })}
           </div>
         </div>
         {paneLayout !== "single" && (
@@ -486,7 +489,7 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
             className="split-handle"
             role="separator"
             tabIndex={0}
-            aria-label="Resize editor panes"
+            aria-label={t("Resize editor panes")}
             aria-orientation={
               paneLayout === "vertical" ? "horizontal" : "vertical"
             }
@@ -502,7 +505,7 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
               const direction =
                 paneLayout === "vertical"
                   ? ["ArrowUp", "ArrowDown"]
-                  : ["ArrowLeft", "ArrowRight"];
+                  : textDirection === "rtl" ? ["ArrowRight", "ArrowLeft"] : ["ArrowLeft", "ArrowRight"];
               const index = direction.indexOf(event.key);
               if (index < 0) return;
               event.preventDefault();
@@ -524,29 +527,29 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
           data-empty={!hasOutput && selected.id !== "diff"}
         >
           <div className="pane-title">
-            <div>{selected.id === "diff" ? "Changed" : "Output"}</div>
+            <div>{t(selected.id === "diff" ? "Changed" : "Output")}</div>
             <div className="pane-actions">
               {selected.id === "diff" ? (
                 <Button onClick={() => editTab(activeId, { secondary: "" })}>
-                  <X size={14} /> Clear
+                  <X size={14} /> {t("Clear")}
                 </Button>
               ) : (
                 <>
                   {hasOutput && (
                     <Button onClick={() => void save()}>
-                      {saved ? "Saved" : "Save"}
+                      {t(saved ? "Saved" : "Save")}
                     </Button>
                   )}
                   <Button onClick={() => void copy()} disabled={!hasOutput}>
                     {copied ? <Check size={14} /> : <Copy size={14} />}{" "}
-                    {copied ? "Copied" : "Copy"}
+                    {t(copied ? "Copied" : "Copy")}
                   </Button>
                 </>
               )}
             </div>
           </div>
           {selected.id === "color" && hasOutput && <ColorPreview output={output} />}
-          <div className="editor">
+          <div className="editor" dir="ltr">
             {selected.id === "diff" ? (
               <WorkspaceEditor
                 key={changedSessionKey}
@@ -561,13 +564,13 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
                     ? diffLineDecorations(diffLines.changed, "added")
                     : []),
                   EditorView.contentAttributes.of({
-                    "aria-label": "Changed input",
+                    "aria-label": t("Changed input"),
                   }),
                 ]}
                 onChange={(value) => {
                   editTab(activeId, { secondary: value });
                 }}
-                placeholder="Paste changed text"
+                placeholder={t("Paste changed text")}
                 basicSetup={{
                   foldGutter: false,
                   searchKeymap: false,
@@ -578,13 +581,13 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
             ) : isPreview && hasOutput ? (
               <iframe
                 className="tool-preview"
-                title={selected.name}
+                title={t(selected.name)}
                 sandbox=""
                 srcDoc={previewHeader + output}
               />
             ) : imageType ? (
               <div className="image-result">
-                <img src={output} alt={selected.name + " result"} />
+                <img src={output} alt={t("{name} result", { name: t(selected.name) })} />
               </div>
             ) : (
               <CodeMirror
@@ -593,14 +596,14 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
                 height="100%"
                 theme={editorThemes[theme]}
                 extensions={
-                  [...editorLanguage(selectedId, tab.outputMode ?? mode, "output"), ...textOutputExtensions]
+                  [...editorLanguage(selectedId, tab.outputMode ?? mode, "output"), ...textEditorExtensions, ...editorLocalization, EditorView.contentAttributes.of({ "aria-label": t("Output"), tabindex: "0" })]
                 }
                 editable={false}
                 readOnly
                 placeholder={
                   hasOutput
                     ? ""
-                    : "Output appears here after you run the tool"
+                    : t("Output appears here after you run the tool")
                 }
                 basicSetup={
                   hasOutput ? outputEditorSetup : emptyOutputEditorSetup
@@ -610,10 +613,10 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
           </div>
           <div className="pane-bottom">
             {selected.id === "diff"
-              ? `${secondary.length.toLocaleString()} characters`
+              ? t("{count} characters", { count: formatNumber(secondary.length) })
               : hasOutput
-                ? `${output.length.toLocaleString()} characters`
-                : "No result"}
+                ? t("{count} characters", { count: formatNumber(output.length) })
+                : t("No result")}
           </div>
         </div>
       </div>
@@ -633,10 +636,10 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
       {(copied || saved || largeInputPending) && (
         <div className="workbench-footer" role="status">
           {copied
-            ? "Output copied"
+            ? t("Output copied")
             : saved
-              ? "Output saved"
-              : "Large input. Press Run to process."}
+              ? t("Output saved")
+              : t("Large input. Press Run to process.")}
         </div>
       )}
     </section>

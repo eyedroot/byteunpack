@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type Ref } from "react";
+import { useI18n } from "./i18n";
 import { invoke } from "@tauri-apps/api/core";
 import { EditorView } from "@codemirror/view";
 import CodeMirror from "@uiw/react-codemirror";
 import { ArrowLeftRight, X } from "lucide-react";
 import { editorThemes } from "./editor-theme";
-import { editorSearchKeys } from "./editor-search";
+import { editorSearchKeys, useEditorLocalization } from "./editor-search";
 import { editorLanguage } from "./editor-language";
 import { diffLineDecorations, parseDiffLines } from "./inline-diff";
 import type { WorkspaceTab } from "./workspace-tabs";
@@ -66,6 +67,8 @@ export function TabComparison({
   swapHint?: string;
   diffHint?: string;
 }) {
+  const { t, direction: textDirection, formatNumber } = useI18n();
+  const editorLocalization = useEditorLocalization();
   const activeIndex = tabs.findIndex((tab) => tab.id === activeId);
   const [leftSelection, setLeftSelection] = useState<Selection>({
     tabId: tabs[activeIndex > 0 ? activeIndex - 1 : 0]?.id ?? activeId,
@@ -176,7 +179,9 @@ export function TabComparison({
     const position =
       layout === "vertical"
         ? (event.clientY - bounds.top) / bounds.height
-        : (event.clientX - bounds.left) / bounds.width;
+        : textDirection === "rtl"
+          ? (bounds.right - event.clientX) / bounds.width
+          : (event.clientX - bounds.left) / bounds.width;
     setSplit(Math.max(20, Math.min(80, position * 100)));
   }
 
@@ -187,13 +192,16 @@ export function TabComparison({
     value: string | undefined,
     setSelection: (selection: Selection) => void,
   ) {
+    const labelSide = layout === "horizontal" && textDirection === "rtl"
+      ? (side === "Left" ? "Right" : "Left")
+      : side;
     return (
       <div className="pane comparison-pane">
         <div className="comparison-pane-controls">
           <label>
-            <span>{side} tab</span>
+            <span>{t(labelSide === "Left" ? "Left tab" : "Right tab")}</span>
             <select
-              aria-label={side + " tab"}
+              aria-label={t(labelSide === "Left" ? "Left tab" : "Right tab")}
               value={selection.tabId}
               onChange={(event) =>
                 setSelection({ ...selection, tabId: event.target.value })
@@ -207,9 +215,9 @@ export function TabComparison({
             </select>
           </label>
           <label>
-            <span>{side} content</span>
+            <span>{t(labelSide === "Left" ? "Left content" : "Right content")}</span>
             <select
-              aria-label={side + " content"}
+              aria-label={t(labelSide === "Left" ? "Left content" : "Right content")}
               value={selection.source}
               onChange={(event) =>
                 setSelection({
@@ -218,22 +226,22 @@ export function TabComparison({
                 })
               }
             >
-              <option value="input">Input</option>
-              <option value="output">Output</option>
+              <option value="input">{t("Input")}</option>
+              <option value="output">{t("Output")}</option>
             </select>
           </label>
         </div>
-        <div className="editor comparison-editor">
+        <div className="editor comparison-editor" dir="ltr">
           {value === undefined ? (
             <p className="comparison-empty">
               {tab.unloaded ? (
                 <>
-                  {persistenceError || "Loading saved tab…"}
+                  {persistenceError || t("Loading saved tab…")}
                   {persistenceError && (
-                    <button onClick={() => void loadTab(tab.id).catch(() => {})}>Retry</button>
+                    <button onClick={() => void loadTab(tab.id).catch(() => {})}>{t("Retry")}</button>
                   )}
                 </>
-              ) : "No output yet. Run this tab to compare its result."}
+              ) : t("No output yet. Run this tab to compare its result.")}
             </p>
           ) : (
             <CodeMirror
@@ -244,7 +252,8 @@ export function TabComparison({
                 ...editorLanguage(tab.toolId, selection.source === "output" ? (tab.outputMode ?? tab.mode) : tab.mode, selection.source),
                 EditorView.lineWrapping,
                 editorSearchKeys,
-                EditorView.contentAttributes.of({ tabindex: "0", "aria-label": side + " comparison" }),
+                ...editorLocalization,
+                EditorView.contentAttributes.of({ tabindex: "0", "aria-label": t(labelSide === "Left" ? "Left comparison" : "Right comparison") }),
                 ...(diffLines
                   ? diffLineDecorations(
                       side === "Left" ? diffLines.original : diffLines.changed,
@@ -254,7 +263,7 @@ export function TabComparison({
               ]}
               editable={false}
               readOnly
-              placeholder="Empty input"
+              placeholder={t("Empty input")}
               basicSetup={{
                 foldGutter: false,
                 searchKeymap: false,
@@ -266,7 +275,7 @@ export function TabComparison({
         </div>
         {value !== undefined && (
           <div className="pane-bottom">
-            {value.length.toLocaleString()} characters
+            {t("{count} characters", { count: formatNumber(value.length) })}
           </div>
         )}
       </div>
@@ -274,21 +283,21 @@ export function TabComparison({
   }
 
   return (
-    <section className="workbench tab-comparison" aria-label="Compare tabs">
+    <section className="workbench tab-comparison" aria-label={t("Compare tabs")}>
       <div className="comparison-toolbar">
-        <div className="comparison-toolbar-title">Compare tabs</div>
+        <div className="comparison-toolbar-title">{t("Compare tabs")}</div>
         <div className="comparison-actions">
           <label>
-            <span className="visually-hidden">Comparison layout</span>
+            <span className="visually-hidden">{t("Comparison layout")}</span>
             <select
-              aria-label="Comparison layout"
+              aria-label={t("Comparison layout")}
               value={layout}
               onChange={(event) =>
                 onLayoutChange(event.target.value as "horizontal" | "vertical")
               }
             >
-              <option value="horizontal">Side by side</option>
-              <option value="vertical">Top and bottom</option>
+              <option value="horizontal">{t("Side by side")}</option>
+              <option value="vertical">{t("Top and bottom")}</option>
             </select>
           </label>
           <button
@@ -297,26 +306,26 @@ export function TabComparison({
             onClick={swap}
             title={
               swapHint
-                ? `Swap left and right (${swapHint})`
-                : "Swap left and right"
+                ? `${t("Swap left and right")} (${swapHint})`
+                : t("Swap left and right")
             }
           >
-            <ArrowLeftRight size={15} /> Swap
+            <ArrowLeftRight size={15} /> {t("Swap")}
           </button>
           <button
             type="button"
             ref={diffButtonRef}
-            title={diffHint ? `Toggle diff (${diffHint})` : undefined}
+            title={diffHint ? `${t("Toggle diff")} (${diffHint})` : undefined}
             onClick={() => setShowDiff((show) => !show)}
             aria-pressed={showDiff}
           >
-            {showDiff ? "Hide diff" : "Show diff"}
+            {t(showDiff ? "Hide diff" : "Show diff")}
           </button>
           <button
             type="button"
             onClick={onExit}
-            aria-label="Close comparison"
-            title="Close comparison"
+            aria-label={t("Close comparison")}
+            title={t("Close comparison")}
           >
             <X size={16} />
           </button>
@@ -337,7 +346,7 @@ export function TabComparison({
           className="split-handle"
           role="separator"
           tabIndex={0}
-          aria-label="Resize comparison panes"
+          aria-label={t("Resize comparison panes")}
           aria-orientation={layout === "vertical" ? "horizontal" : "vertical"}
           aria-valuemin={20}
           aria-valuemax={80}
@@ -351,7 +360,7 @@ export function TabComparison({
             const direction =
               layout === "vertical"
                 ? ["ArrowUp", "ArrowDown"]
-                : ["ArrowLeft", "ArrowRight"];
+                : textDirection === "rtl" ? ["ArrowRight", "ArrowLeft"] : ["ArrowLeft", "ArrowRight"];
             const index = direction.indexOf(event.key);
             if (index < 0) return;
             event.preventDefault();
@@ -365,18 +374,18 @@ export function TabComparison({
       {showDiff && (
         <div className="diff-result comparison-diff">
           <div className="diff-head">
-            <span>DIFF RESULT</span>
+            <span>{t("DIFF RESULT")}</span>
           </div>
           {leftValue === undefined || rightValue === undefined ? (
-            <p>Run the selected tab to produce its output.</p>
+            <p>{t("Run the selected tab to produce its output.")}</p>
           ) : error ? (
             <p className="error" role="alert">
               {error}
             </p>
           ) : running || patch === undefined ? (
-            <p>Comparing…</p>
+            <p>{t("Comparing…")}</p>
           ) : (
-            <pre>{patch || "No differences"}</pre>
+            <pre dir="ltr">{patch || t("No differences")}</pre>
           )}
         </div>
       )}

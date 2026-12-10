@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Button } from "./design-system/components";
+import { useI18n } from "./i18n";
 
 type FileAssociation = {
   id: string;
@@ -12,6 +13,7 @@ type FileAssociation = {
 };
 
 export function FileAssociationSettings() {
+  const { t } = useI18n();
   const [associations, setAssociations] = useState<FileAssociation[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState<string | null>(null);
@@ -65,30 +67,30 @@ export function FileAssociationSettings() {
 
   return (
     <section className="preferences-section" aria-labelledby="file-associations-title">
-      <h2 id="file-associations-title">File Associations</h2>
+      <h2 id="file-associations-title">{t("File Associations")}</h2>
       {error && <p className="file-associations-error" role="alert">{error}</p>}
       {associations === null ? (
         <div className="file-associations-feedback">
-          {loading && <span role="status">Checking default apps…</span>}
-          {!loading && <Button variant="outlined" onClick={() => { setError(""); void refresh(); }}>Retry</Button>}
+          {loading && <span role="status">{t("Checking default apps…")}</span>}
+          {!loading && <Button variant="outlined" onClick={() => { setError(""); void refresh(); }}>{t("Retry")}</Button>}
         </div>
       ) : associations.length === 0 ? (
-        <p role="status">File associations are unavailable on this platform.</p>
+        <p role="status">{t("File associations are unavailable on this platform.")}</p>
       ) : (
         <div className="file-associations-list">
           {associations.map((association) => (
             <div className="preferences-row" key={association.id}>
               <span>
                 <strong>{association.name} <span className="file-associations-extensions">{association.extensions.join(", ")}</span></strong>
-                <small>Default app {association.defaultApp ?? "Not set"}</small>
+                <small>{t("Default app {app}", { app: association.defaultApp ?? t("Not set") })}</small>
               </span>
               <Button
                 variant="outlined"
-                aria-label={association.isDefault ? `${association.name} uses ByteUnpack by default` : `Make ByteUnpack the default for ${association.name}`}
+                aria-label={association.isDefault ? t("{name} uses ByteUnpack by default", { name: association.name }) : t("Make ByteUnpack the default for {name}", { name: association.name })}
                 disabled={association.isDefault || !association.canSetDefault || pending !== null}
                 onClick={() => void setDefault(association.id)}
               >
-                {association.isDefault ? "Default" : pending === association.id ? "Setting…" : "Make Default"}
+                {association.isDefault ? t("Default") : pending === association.id ? t("Setting…") : t("Make Default")}
               </Button>
             </div>
           ))}

@@ -9,6 +9,7 @@ import React, {
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { UpdateDialog } from "./update-dialog";
+import { LocaleProvider, useI18n } from "./i18n";
 import { readText } from "@tauri-apps/plugin-clipboard-manager";
 import { findNext, findPrevious, openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
@@ -67,6 +68,7 @@ const githubRepository = "https://github.com/eyedroot/byteunpack";
 
 
 function App() {
+  const { t, direction } = useI18n();
   useEffect(() => {
     function onContext(event: MouseEvent) {
       const target = event.target;
@@ -172,7 +174,7 @@ function App() {
           height: number;
         }[] = [];
         let left =
-          rect.left + parseFloat(getComputedStyle(header).paddingInlineStart);
+          rect.left + parseFloat(getComputedStyle(header).paddingLeft);
         for (const item of blocked) {
           if (item.left > left)
             regions.push({
@@ -210,7 +212,7 @@ function App() {
       observer.disconnect();
       window.removeEventListener("resize", update);
     };
-  }, []);
+  }, [direction]);
 
   const [sidebar, setSidebar] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -277,11 +279,11 @@ function App() {
   const filtered = useMemo(
     () =>
       tools.filter((tool) =>
-        `${tool.name} ${tool.description} ${tool.group}`
+        `${tool.name} ${tool.description} ${tool.group} ${t(tool.name)} ${t(tool.description)} ${t(tool.group)}`
           .toLowerCase()
           .includes(query.toLowerCase()),
       ),
-    [query],
+    [query, t],
   );
   const {
     nextRunRequest, runSplitTab, copiedTab, setCopiedTab, phpStatus, cancelPhp,
@@ -664,10 +666,10 @@ function App() {
       ({ id, label, scope }) =>
         scope === "app" &&
         actions[id] &&
-        label.toLowerCase().includes(commandQuery),
+        (label.toLowerCase().includes(commandQuery) || t(label).toLowerCase().includes(commandQuery)),
     )
     .map(({ id, label }) => ({
-      name: label,
+      name: t(label),
       shortcut: hint(id),
       action: actions[id]!,
     }));
@@ -676,12 +678,12 @@ function App() {
   if (!workspaceReady) {
     return (
       <main className="workspace-storage-status">
-        <p role="status">{persistenceError || "Restoring workspace…"}</p>
+        <p role="status">{persistenceError || t("Restoring workspace…")}</p>
         {persistenceError && (
           <div className="workspace-storage-actions">
-            <Button variant="primary" onClick={() => retryRestore()}>Retry</Button>
+            <Button variant="primary" onClick={() => retryRestore()}>{t("Retry")}</Button>
             <Button variant="outlined" onClick={() => retryRestore(true)}>
-              Continue without restoring
+              {t("Continue without restoring")}
             </Button>
           </div>
         )}
@@ -710,8 +712,8 @@ function App() {
           data-tauri-drag-region={isMac ? undefined : "deep"}
         >
           <IconButton
-            aria-label="Toggle tool sidebar"
-            title="Toggle tool sidebar"
+            aria-label={t("Toggle tool sidebar")}
+            title={t("Toggle tool sidebar")}
             aria-controls="tool-sidebar"
             onClick={toggleSidebar}
           >
@@ -735,12 +737,12 @@ function App() {
             }}
           >
             <Search />
-            <span>Find tools and commands</span>
+            <span>{t("Find tools and commands")}</span>
             {hint("toolSearch") && <kbd>{hint("toolSearch")}</kbd>}
           </Button>
           <label
             className="auto-toggle"
-            title="Process input automatically as you type"
+            title={t("Process input automatically as you type")}
           >
             <input
               type="checkbox"
@@ -749,21 +751,21 @@ function App() {
                 updatePreferences({ autoRun: event.target.checked })
               }
             />
-            <span className="switch" /> Auto run
+            <span className="switch" /> {t("Auto run")}
           </label>
           <Button
             className="compare-tabs-button"
-            aria-label="Compare tabs"
+            aria-label={t("Compare tabs")}
             disabled={sourceTabs.length < 2}
             title={
-              sourceTabs.length < 2 ? "Open another tab to compare" : "Compare tabs"
+              sourceTabs.length < 2 ? t("Open another tab to compare") : t("Compare tabs")
             }
             onClick={showComparison}
           >
-            <FileDiff size={15} /> <span>Compare</span>
+            <FileDiff size={15} /> <span>{t("Compare")}</span>
           </Button>
           <IconButton
-            aria-label={theme === "dark" ? "Use light theme" : "Use dark theme"}
+            aria-label={theme === "dark" ? t("Use light theme") : t("Use dark theme")}
             onClick={() =>
               updatePreferences({ theme: theme === "dark" ? "light" : "dark" })
             }
@@ -771,9 +773,9 @@ function App() {
             {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
           </IconButton>
           <IconButton
-            aria-label="Settings"
+            aria-label={t("Settings")}
             title={
-              hint("settings") ? `Settings (${hint("settings")})` : "Settings"
+              hint("settings") ? `${t("Settings")} (${hint("settings")})` : t("Settings")
             }
             onClick={openSettings}
           >
@@ -791,12 +793,12 @@ function App() {
         <aside
           id="tool-sidebar"
           className={`sidebar ${sidebar ? "open" : ""}`}
-          aria-label="Tools"
+          aria-label={t("Tools")}
         >
           <div className="sidebar-tools">
             {[...new Set(tools.map((tool) => tool.group))].map((group) => (
               <div className="tool-group" key={group}>
-                <div className="group-name">{group}</div>
+                <div className="group-name">{t(group)}</div>
                 {tools
                   .filter((tool) => tool.group === group)
                   .map((tool) => (
@@ -807,7 +809,7 @@ function App() {
                       onClick={() => choose(tool)}
                     >
                       <ToolIcon toolId={tool.id} />
-                      <span>{tool.name}</span>
+                      <span>{t(tool.name)}</span>
                     </Button>
                   ))}
               </div>
@@ -825,7 +827,7 @@ function App() {
               }}
             >
               <Star size={13} aria-hidden="true" />
-              Star on GitHub
+              {t("Star on GitHub")}
             </a>
             <span>v{version}</span>
           </div>
@@ -834,7 +836,7 @@ function App() {
           className="sidebar-resize"
           role="separator"
           tabIndex={0}
-          aria-label="Resize tool sidebar"
+          aria-label={t("Resize tool sidebar")}
           aria-orientation="vertical"
           aria-valuemin={150}
           aria-valuemax={420}
@@ -847,15 +849,15 @@ function App() {
           onPointerMove={(e) => {
             if (e.currentTarget.hasPointerCapture(e.pointerId))
               sizeSidebar(
-                e.clientX -
-                  (e.currentTarget.parentElement?.getBoundingClientRect()
-                    .left ?? 0),
+                direction === "rtl"
+                  ? (e.currentTarget.parentElement?.getBoundingClientRect().right ?? 0) - e.clientX
+                  : e.clientX - (e.currentTarget.parentElement?.getBoundingClientRect().left ?? 0),
               );
           }}
           onKeyDown={(e) => {
             if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
               e.preventDefault();
-              sizeSidebar(sidebarWidth + (e.key === "ArrowRight" ? 10 : -10));
+              sizeSidebar(sidebarWidth + ((e.key === "ArrowRight") === (direction === "ltr") ? 10 : -10));
             }
           }}
         />
@@ -958,10 +960,10 @@ function App() {
                           <PanelRight size={16} />
                         )}
                         {dropTarget.direction === "vertical"
-                          ? "Split down"
+                            ? t("Split down")
                           : dropTarget.direction === "horizontal"
-                            ? "Split right"
-                            : "Move to group"}
+                            ? t("Split right")
+                            : t("Move to group")}
                       </span>
                     </div>
                   )}
@@ -986,14 +988,14 @@ function App() {
                   {tab.toolId === comparisonToolId ? (
                     sourceTabs.length === 0 && (
                       <div className="workspace-storage-status">
-                        <p>Open a tab to compare its contents.</p>
-                        <Button variant="outlined" onClick={() => addTab("json", "format", group.id)}>New tab</Button>
+                        <p>{t("Open a tab to compare its contents.")}</p>
+                        <Button variant="outlined" onClick={() => addTab("json", "format", group.id)}>{t("New tab")}</Button>
                       </div>
                     )
                   ) : tab.unloaded ? (
                     <div className="workspace-storage-status">
-                      <p role="status">{persistenceError || "Loading saved tab…"}</p>
-                      {persistenceError && <Button variant="outlined" onClick={() => void loadTab(tab.id).catch(() => {})}>Retry</Button>}
+                      <p role="status">{persistenceError || t("Loading saved tab…")}</p>
+                      {persistenceError && <Button variant="outlined" onClick={() => void loadTab(tab.id).catch(() => {})}>{t("Retry")}</Button>}
                     </div>
                   ) : (
                     <Workbench
@@ -1020,19 +1022,19 @@ function App() {
           className="update-pill"
           onClick={() => setUpdateOpen(true)}
         >
-          ByteUnpack {update.latest} is available
+          {t("ByteUnpack {version} is available", { version: update.latest ?? "" })}
         </button>
       )}
       {persistenceError && (
         <div className="workspace-storage-status workspace-storage-alert" role="alert">
-          Workspace storage: {persistenceError}
-          <Button variant="outlined" onClick={() => void flushWorkspace().catch(() => {})}>Retry saving</Button>
+          {t("Workspace storage")}: {persistenceError}
+          <Button variant="outlined" onClick={() => void flushWorkspace().catch(() => {})}>{t("Retry saving")}</Button>
         </div>
       )}
       {fileError && (
         <div className="workspace-storage-status workspace-storage-alert" role="alert">
-          Could not open {fileError}
-          <Button variant="outlined" onClick={dismissFileError}>Dismiss</Button>
+          {t("Could not open")} {fileError}
+          <Button variant="outlined" onClick={dismissFileError}>{t("Dismiss")}</Button>
         </div>
       )}
       {update && updateOpen && <UpdateDialog update={update} beforeInstall={flushWorkspace} onClose={() => setUpdateOpen(false)} />}
@@ -1057,9 +1059,9 @@ function App() {
   );
 }
 
-initializeWindowTheme();
-createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
+function LocalizedApp() {
+  const { preferences } = usePreferences();
+  return <LocaleProvider preference={preferences.language}>
     {window.location.hash === "#settings" ? (
       <PreferencesWindow />
     ) : window.location.hash === "#quick-panel" ? (
@@ -1067,5 +1069,10 @@ createRoot(document.getElementById("root")!).render(
     ) : (
       <App />
     )}
-  </React.StrictMode>,
+  </LocaleProvider>;
+}
+
+initializeWindowTheme();
+createRoot(document.getElementById("root")!).render(
+  <React.StrictMode><LocalizedApp /></React.StrictMode>,
 );

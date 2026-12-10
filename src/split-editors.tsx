@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import "./split-editors.css";
+import { useI18n } from "./i18n";
 
 export function SplitEditors({
   children,
@@ -15,6 +16,7 @@ export function SplitEditors({
   children: ReactNode;
   layout: "horizontal" | "vertical";
 }) {
+  const { t, direction } = useI18n();
   const [split, setSplit] = useState(50);
   const container = useRef<HTMLDivElement>(null);
   const panes = Children.toArray(children);
@@ -28,7 +30,9 @@ export function SplitEditors({
     const position =
       layout === "vertical"
         ? (event.clientY - bounds.top) / bounds.height
-        : (event.clientX - bounds.left) / bounds.width;
+        : direction === "rtl"
+          ? (bounds.right - event.clientX) / bounds.width
+          : (event.clientX - bounds.left) / bounds.width;
     setSplit(Math.max(20, Math.min(80, position * 100)));
   }
   return (
@@ -47,7 +51,7 @@ export function SplitEditors({
         <div
           role="separator"
           tabIndex={0}
-          aria-label="Resize editor groups"
+          aria-label={t("Resize editor groups")}
           aria-orientation={layout === "vertical" ? "horizontal" : "vertical"}
           aria-valuemin={20}
           aria-valuemax={80}
@@ -67,7 +71,7 @@ export function SplitEditors({
             if (index < 0) return;
             event.preventDefault();
             setSplit((value) =>
-              Math.max(20, Math.min(80, value + (index === 0 ? -5 : 5))),
+              Math.max(20, Math.min(80, value + (index === 0 ? -5 : 5) * (layout === "horizontal" && direction === "rtl" ? -1 : 1))),
             );
           }}
         />

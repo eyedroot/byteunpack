@@ -5,6 +5,80 @@ const { withApp } = require("./ui-harness.cjs");
 const { version: currentVersion } = require("../package.json");
 const nextVersion = currentVersion.replace(/\d+$/, (patch) => String(Number(patch) + 1));
 
+test("English is the default and language choices apply across the workspace, Settings and Quick Panel", async () => {
+  await withApp(async ({ page, context, url }) => {
+    await page.locator('html[lang="en"]').waitFor();
+    await page.getByRole("textbox", { name: "Input", exact: true }).waitFor();
+    const input = page.locator(".input-pane .cm-content");
+    const draft = '{"draft":"原文"}';
+    await input.fill(draft);
+    const settings = await context.newPage();
+    await settings.goto(url + "/#settings");
+    const language = settings.locator("select").filter({ has: settings.locator('option[value="zh-Hant"]') });
+    assert.equal(await language.inputValue(), "en");
+    await language.selectOption("system");
+    await page.locator('html[lang="zh-Hant"]').waitFor();
+    await page.getByRole("textbox", { name: "輸入", exact: true }).waitFor();
+    for (const [locale, inputLabel] of [["zh-Hans", "输入"], ["ja", "入力"], ["ko", "입력"], ["ar", "الإدخال"]]) {
+      await language.selectOption(locale);
+      await settings.locator(`html[lang="${locale}"]`).waitFor();
+      await page.locator(`html[lang="${locale}"]`).waitFor();
+      await page.getByRole("textbox", { name: inputLabel, exact: true }).waitFor();
+    }
+    assert.equal(await input.innerText(), draft);
+    await settings.reload();
+    assert.equal(await language.inputValue(), "ar");
+    await settings.locator('html[lang="ar"][dir="rtl"]').waitFor();
+    const panel = await context.newPage();
+    await panel.goto(url + "/#quick-panel");
+    await panel.locator('html[lang="ar"][dir="rtl"]').waitFor();
+    await panel.locator('.quick-input-pane .cm-editor[dir="ltr"]').waitFor();
+    assert.match(await panel.locator(".quick-title h1").innerText(), /[\u0600-\u06ff]/);
+    await language.selectOption("en");
+    await page.locator('html[lang="en"][dir="ltr"]').waitFor();
+    await panel.getByRole("heading", { name: "Quick Panel", exact: true }).waitFor();
+  }, { locale: "zh-TW" });
+});
+
+test("Arabic mirrors workspace controls while keeping editor content left to right", async () => {
+  await withApp(async ({ page, context, url }) => {
+    await page.locator('html[lang="ar"][dir="rtl"]').waitFor();
+    const sidebar = page.locator(".sidebar");
+    const workspace = page.locator(".workspace-groups");
+    const sidebarBounds = await sidebar.boundingBox();
+    const workspaceBounds = await workspace.boundingBox();
+    assert.ok(sidebarBounds.x >= workspaceBounds.x + workspaceBounds.width - 1);
+    const divider = page.locator(".sidebar-resize");
+    const bounds = await divider.boundingBox();
+    const x = bounds.x + bounds.width / 2;
+    const y = bounds.y + bounds.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 60, y, { steps: 8 });
+    await page.mouse.up();
+    assert.ok((await sidebar.boundingBox()).width >= sidebarBounds.width + 55);
+
+    const input = page.locator(".input-pane .cm-content");
+    const output = page.locator(".output-pane .cm-content");
+    const source = '{"language":"العربية","count":3}';
+    await input.fill(source);
+    assert.equal(await input.evaluate((node) => getComputedStyle(node).direction), "ltr");
+    await page.locator(".run-button").click();
+    await output.filter({ hasText: '"count": 3' }).waitFor();
+    assert.deepEqual(JSON.parse(await output.innerText()), JSON.parse(source));
+
+    const panel = await context.newPage();
+    await panel.setViewportSize({ width: 680, height: 480 });
+    await panel.goto(url + "/#quick-panel");
+    const panelInput = panel.locator(".quick-input-pane");
+    const panelOutput = panel.locator(".quick-output-pane");
+    const initial = await panelInput.boundingBox();
+    assert.ok(initial.x > (await panelOutput.boundingBox()).x);
+    await drag(panel, panel.locator(".quick-divider"), panelOutput, 0.5, 0.5);
+    assert.ok((await panelInput.boundingBox()).width > initial.width);
+  }, { locale: "ar-SA", language: "system" });
+});
+
 async function drag(page, source, target, xFraction, yFraction) {
   const from = await source.boundingBox();
   const to = await target.boundingBox();

@@ -1,6 +1,8 @@
 import "./color-preview.css";
+import { useI18n } from "./i18n";
 
 export function ColorPreview({ output }: { output: string }) {
+  const { t } = useI18n();
   let hex: unknown;
   try {
     hex = JSON.parse(output)?.hex;
@@ -13,10 +15,10 @@ export function ColorPreview({ output }: { output: string }) {
 
   return (
     <div className="color-preview">
-      <div className="color-preview-swatch" role="img" aria-label={`Color preview ${hex}`}>
+      <div className="color-preview-swatch" role="img" aria-label={t("Color preview {hex}", { hex })}>
         <div className="color-preview-fill" style={{ backgroundColor: hex }} />
       </div>
-      <span>{hex}</span>
+      <span dir="ltr">{hex}</span>
     </div>
   );
 }

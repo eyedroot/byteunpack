@@ -5,16 +5,18 @@ import { ToolIcon } from "./tool-icon";
 import { formatConversionToolIds, tools } from "./tools";
 import type { WorkspaceTab, SplitDirection } from "./workspace-state";
 import { comparisonToolId } from "./workspace-state";
+import { useI18n } from "./i18n";
 import "./workspace-tabs.css";
 
 export { initialWorkspaceTabs, workspaceTabsReducer } from "./workspace-state";
 export type { WorkspaceTab, WorkspaceGroup, WorkspaceTabsState, SplitDirection } from "./workspace-state";
 export { useWorkspaceTabs } from "./use-workspace";
 
-function workspaceTabLabel(tab: WorkspaceTab): string {
+function workspaceTabLabel(tab: WorkspaceTab, t: ReturnType<typeof useI18n>["t"]): string {
+  if (tab.toolId === comparisonToolId) return t("Compare");
   if (!formatConversionToolIds.has(tab.toolId)) return tab.name;
   const tool = tools.find(({ id }) => id === tab.toolId);
-  return tool ? `${tool.name} · ${tab.name}` : tab.name;
+  return tool ? `${t(tool.name)} · ${tab.name}` : tab.name;
 }
 
 type WorkspaceTabBarProps = {
@@ -73,6 +75,7 @@ export function WorkspaceTabBar({
   onReorder,
   onSplitDrop,
 }: WorkspaceTabBarProps) {
+  const { t, direction } = useI18n();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftName, setDraftName] = useState("");
   const editingInput = useRef<HTMLInputElement>(null);
@@ -151,7 +154,7 @@ export function WorkspaceTabBar({
       return {
         tabId: tabElement.dataset.workspaceTab!,
         groupId: targetGroupId,
-        position: x < bounds.left + bounds.width / 2 ? "before" : "after",
+        position: (x < bounds.left + bounds.width / 2) === (direction === "ltr") ? "before" : "after",
       };
     }
     const panel = element?.closest<HTMLElement>("[data-workspace-panel]");
@@ -160,7 +163,7 @@ export function WorkspaceTabBar({
         return { groupId: targetGroupId, panel: true };
       if (otherGroupId) return {};
       const rect = panel.getBoundingClientRect();
-      const right = (rect.right - x) / rect.width;
+      const right = direction === "rtl" ? (x - rect.left) / rect.width : (rect.right - x) / rect.width;
       const bottom = (rect.bottom - y) / rect.height;
       if (right < 0.2 && right <= bottom)
         return { groupId: targetGroupId, direction: "horizontal", panel: true };
@@ -213,8 +216,8 @@ export function WorkspaceTabBar({
     index: number,
   ) {
     let nextIndex: number;
-    if (event.key === "ArrowRight") nextIndex = (index + 1) % tabs.length;
-    else if (event.key === "ArrowLeft")
+    if (event.key === (direction === "rtl" ? "ArrowLeft" : "ArrowRight")) nextIndex = (index + 1) % tabs.length;
+    else if (event.key === (direction === "rtl" ? "ArrowRight" : "ArrowLeft"))
       nextIndex = (index - 1 + tabs.length) % tabs.length;
     else if (event.key === "Home") nextIndex = 0;
     else if (event.key === "End") nextIndex = tabs.length - 1;
@@ -230,7 +233,7 @@ export function WorkspaceTabBar({
       <div
         className="workspace-tab-list"
         role="tablist"
-        aria-label="Workspace tabs"
+        aria-label={t("Workspace tabs")}
       >
         {tabs.map((tab, index) => (
           <div
@@ -252,7 +255,7 @@ export function WorkspaceTabBar({
               <input
                 ref={editingInput}
                 className="workspace-tab-name-input"
-                aria-label="Tab name"
+                aria-label={t("Tab name")}
                 value={draftName}
                 maxLength={120}
                 onChange={(event) => setDraftName(event.target.value)}
@@ -286,7 +289,7 @@ export function WorkspaceTabBar({
                 aria-controls={`workspace-panel-${groupId}`}
                 aria-selected={tab.id === activeId}
                 tabIndex={tab.id === activeId ? 0 : -1}
-                title={workspaceTabLabel(tab)}
+                title={workspaceTabLabel(tab, t)}
                 onPointerDown={(event) => {
                   if (event.button !== 0) return;
                   suppressClick.current = false;
@@ -374,16 +377,16 @@ export function WorkspaceTabBar({
                 onKeyDown={(event) => navigateTabs(event, index)}
               >
                 {tab.toolId === comparisonToolId ? <FileDiff size={16} aria-hidden="true" /> : <ToolIcon toolId={tab.toolId} />}
-                <span className="workspace-tab-label">{workspaceTabLabel(tab)}</span>
+                <bdi className="workspace-tab-label">{workspaceTabLabel(tab, t)}</bdi>
               </button>
             )}
             {tab.id === activeId && editingId !== tab.id && (
               <button
                 className="workspace-tab-action"
-                aria-label={`Rename ${tab.name}`}
+                aria-label={t("Rename {name}", { name: tab.toolId === comparisonToolId ? t("Compare") : tab.name })}
                 ref={renameButtonRef}
                 title={
-                  renameTabHint ? `Rename tab (${renameTabHint})` : "Rename tab"
+                  renameTabHint ? `${t("Rename tab")} (${renameTabHint})` : t("Rename tab")
                 }
                 onClick={() => beginRename(tab)}
               >
@@ -393,9 +396,9 @@ export function WorkspaceTabBar({
             {canClose && (tabs.length > 1 || groupId) && (
               <button
                 className="workspace-tab-action"
-                aria-label={`Close ${tab.name}`}
+                aria-label={t("Close {name}", { name: tab.toolId === comparisonToolId ? t("Compare") : tab.name })}
                 title={
-                  closeTabHint ? `Close tab (${closeTabHint})` : "Close tab"
+                  closeTabHint ? `${t("Close tab")} (${closeTabHint})` : t("Close tab")
                 }
                 onClick={() => onClose(tab.id)}
               >
@@ -429,7 +432,7 @@ export function WorkspaceTabBar({
             >
               <div className="workspace-drag-ghost-tab">
                 <ToolIcon toolId={tab.toolId} />
-                <span>{workspaceTabLabel(tab)}</span>
+                <bdi>{workspaceTabLabel(tab, t)}</bdi>
               </div>
               <div className="workspace-drag-ghost-page">
                 <span />
@@ -489,7 +492,7 @@ export function WorkspaceTabBar({
                   beginRename(tab);
                 }}
               >
-                Rename
+                {t("Rename")}
               </button>
               {!otherGroupId && tab.toolId !== comparisonToolId && (
                 <button
@@ -501,7 +504,7 @@ export function WorkspaceTabBar({
                     else onSplitDrop?.(tab.id, "right");
                   }}
                 >
-                  Split Right
+                  {t("Split Right")}
                 </button>
               )}
               {groupId && onSplit && !otherGroupId && tab.toolId !== comparisonToolId && (
@@ -512,7 +515,7 @@ export function WorkspaceTabBar({
                     onSplit(tab.id, groupId, "vertical", false);
                   }}
                 >
-                  Split Down
+                  {t("Split Down")}
                 </button>
               )}
               {groupId && otherGroupId && onMove && (
@@ -523,7 +526,7 @@ export function WorkspaceTabBar({
                     onMove(tab.id, groupId, otherGroupId);
                   }}
                 >
-                  Move to Other Group
+                  {t("Move to Other Group")}
                 </button>
               )}
               {groupId && otherGroupId && onUnsplit && (
@@ -534,7 +537,7 @@ export function WorkspaceTabBar({
                     onUnsplit(groupId);
                   }}
                 >
-                  Unsplit
+                  {t("Unsplit")}
                 </button>
               )}
               <button
@@ -545,15 +548,15 @@ export function WorkspaceTabBar({
                   onClose(tab.id);
                 }}
               >
-                Close tab
+                {t("Close tab")}
               </button>
             </div>
           );
         })()}
       <button
         className="workspace-add-tab"
-        aria-label="New tab"
-        title={newTabHint ? `New tab (${newTabHint})` : "New tab"}
+        aria-label={t("New tab")}
+        title={newTabHint ? `${t("New tab")} (${newTabHint})` : t("New tab")}
         onClick={onAdd}
       >
         <Plus size={16} />

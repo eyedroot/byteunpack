@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useI18n } from "./i18n";
 import { ArrowDownToLine, ChevronDown, Copy } from "lucide-react";
 import { EditorView } from "@codemirror/view";
 import { Button } from "./design-system/components";
@@ -15,6 +16,7 @@ export function DiffReview({
   canJump: boolean;
   onCopy: () => void;
 }) {
+  const { t, formatNumber } = useI18n();
   const [expanded, setExpanded] = useState(false);
   const hasChanges = lines.changed.length > 0 || lines.original.length > 0;
 
@@ -38,20 +40,20 @@ export function DiffReview({
   }
 
   return (
-    <section className="diff-result" aria-label="Text diff result">
+    <section className="diff-result" aria-label={t("Text diff result")}>
       <div className="diff-head">
         <div className="diff-summary" role="status">
           {hasChanges ? (
             <>
               <span className="diff-summary-added">
-                +{lines.changed.length} added
+                {t("+{count} added", { count: formatNumber(lines.changed.length) })}
               </span>
               <span className="diff-summary-removed">
-                −{lines.original.length} removed
+                {t("−{count} removed", { count: formatNumber(lines.original.length) })}
               </span>
             </>
           ) : (
-            "No differences"
+            t("No differences")
           )}
         </div>
         <div className="diff-actions">
@@ -60,21 +62,21 @@ export function DiffReview({
               disabled={!canJump}
               onClick={(event) => showFirstChange(event.currentTarget)}
             >
-              <ArrowDownToLine /> First change
+              <ArrowDownToLine /> {t("First change")}
             </Button>
           )}
           <Button
             aria-expanded={expanded}
             onClick={() => setExpanded((open) => !open)}
           >
-            Patch <ChevronDown />
+            {t("Patch")} <ChevronDown />
           </Button>
           <Button onClick={onCopy}>
-            <Copy /> Copy
+            <Copy /> {t("Copy")}
           </Button>
         </div>
       </div>
-      <pre hidden={!expanded}>{patch}</pre>
+      <pre dir="ltr" hidden={!expanded}>{patch}</pre>
     </section>
   );
 }

@@ -41,6 +41,8 @@ button:disabled {
 }
 
 kbd {
+  direction: ltr;
+  unicode-bidi: isolate;
   padding: 2px var(--space-1);
   border: 1px solid var(--line-soft);
   border-radius: var(--space-1);
@@ -87,6 +89,15 @@ textarea,
 
 .app-shell[data-platform="desktop"] .titlebar {
   padding-inline-start: var(--space-3);
+}
+
+[dir="rtl"] .app-shell[data-platform="mac"] .titlebar {
+  padding-left: 84px;
+  padding-right: var(--space-3);
+}
+
+[dir="rtl"] .search-trigger {
+  transform: translateX(50%);
 }
 
 .title-leading,
@@ -140,7 +151,7 @@ textarea,
   min-width: 0;
   flex: 1;
   overflow: hidden;
-  text-align: left;
+  text-align: start;
   text-overflow: ellipsis;
 }
 
@@ -257,7 +268,7 @@ textarea,
   gap: var(--space-2);
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-md);
-  text-align: left;
+  text-align: start;
   white-space: normal;
 }
 
@@ -773,6 +784,10 @@ textarea,
 
 .tab-drop-preview.drop-right {
   inset: var(--space-2) var(--space-2) var(--space-2) 50%;
+}
+
+[dir="rtl"] .tab-drop-preview.drop-right {
+  inset-inline: var(--space-2) 50%;
 }
 
 .tab-drop-preview.drop-bottom {

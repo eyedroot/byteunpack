@@ -4,6 +4,8 @@ import { nextPaletteIndex } from "./command-palette";
 import { tools } from "./tools";
 import { ToolIcon } from "./tool-icon";
 import type { WorkspaceGroup, WorkspaceTab } from "./workspace-tabs";
+import { comparisonToolId } from "./workspace-state";
+import { useI18n } from "./i18n";
 import "./command-palette.css";
 
 export type RecentTab = {
@@ -71,13 +73,14 @@ export function RecentTabs({
   onChoose: (tabId: string, groupId: string) => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(entries.length > 1 ? 1 : 0);
   const input = useRef<HTMLInputElement>(null);
   const buttons = useRef(new Map<number, HTMLButtonElement>());
   const filtered = entries.filter(({ tab }) => {
     const tool = tools.find((item) => item.id === tab.toolId);
-    return (tab.name + " " + (tool?.name ?? ""))
+    return (tab.name + " " + (tab.toolId === comparisonToolId ? t("Compare") : "") + " " + (tool?.name ?? "") + " " + (tool ? t(tool.name) : ""))
       .toLowerCase()
       .includes(query.toLowerCase());
   });
@@ -103,7 +106,7 @@ export function RecentTabs({
         className="palette"
         role="dialog"
         aria-modal="true"
-        aria-label="Recent tabs"
+        aria-label={t("Recent tabs")}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="palette-search">
@@ -111,13 +114,13 @@ export function RecentTabs({
           <input
             ref={input}
             role="combobox"
-            aria-label="Search recent tabs"
+            aria-label={t("Search recent tabs")}
             aria-expanded="true"
             aria-controls="recent-tabs-results"
             aria-activedescendant={
               filtered.length ? `recent-tab-option-${selected}` : undefined
             }
-            placeholder="Search recent tabs…"
+            placeholder={t("Search recent tabs…")}
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
@@ -158,7 +161,7 @@ export function RecentTabs({
           className="palette-list"
           role="listbox"
           id="recent-tabs-results"
-          aria-label="Recent tabs"
+          aria-label={t("Recent tabs")}
         >
           {filtered.map(({ tab, groupId, groupNumber }, itemIndex) => {
             const tool = tools.find((item) => item.id === tab.toolId);
@@ -179,17 +182,17 @@ export function RecentTabs({
               >
                 <ToolIcon toolId={tab.toolId} />
                 <span className="palette-item-text">
-                  <strong>{tab.name}</strong>
+                  <strong><bdi>{tab.toolId === comparisonToolId ? t("Compare") : tab.name}</bdi></strong>
                   <small>
-                    {tool?.name ?? tab.toolId}
-                    {multipleGroups && ` · Group ${groupNumber}`}
+                    {tool ? t(tool.name) : tab.toolId === comparisonToolId ? t("Compare") : tab.toolId}
+                    {multipleGroups && ` · ${t("Group {number}", { number: groupNumber })}`}
                   </small>
                 </span>
               </button>
             );
           })}
           {!filtered.length && (
-            <div className="no-results">No matching tabs</div>
+            <div className="no-results">{t("No matching tabs")}</div>
           )}
         </div>
       </div>

@@ -1,0 +1,12 @@
+{
+  "label": "English",
+  "direction": "ltr",
+  "messages": {},
+  "native": {
+    "open": "Open ByteUnpack",
+    "panel": "Quick Panel",
+    "quit": "Quit ByteUnpack",
+    "settings": "ByteUnpack Settings",
+    "panelTitle": "ByteUnpack Quick Panel"
+  }
+}

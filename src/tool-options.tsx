@@ -1,3 +1,4 @@
+import { useI18n } from "./i18n";
 type Value = string | boolean;
 export type Parameters = Record<string, Value>;
 
@@ -141,6 +142,7 @@ export function ToolOptions({
   values: Parameters;
   update: (key: string, value: Value) => void;
 }) {
+  const { t } = useI18n();
   const fields = fieldsFor(tool, mode);
   if (!fields.length) return null;
 
@@ -148,7 +150,7 @@ export function ToolOptions({
     <div className="tool-options">
       {fields.map((field) => {
         const value = fieldValue(field, values);
-        const label = <span>{field.label}</span>;
+        const label = <span>{t(field.label)}</span>;
         if ("choices" in field) {
           return (
             <label key={field.key}>
@@ -159,7 +161,7 @@ export function ToolOptions({
               >
                 {field.choices.map(([key, text]) => (
                   <option key={key} value={key}>
-                    {text}
+                    {t(text)}
                   </option>
                 ))}
               </select>
@@ -197,7 +199,7 @@ export function ToolOptions({
             <input
               type={field.type ?? "text"}
               value={String(value)}
-              placeholder={field.placeholder}
+              placeholder={field.placeholder ? t(field.placeholder) : undefined}
               autoComplete="off"
               spellCheck={false}
               onChange={(event) => update(field.key, event.target.value)}

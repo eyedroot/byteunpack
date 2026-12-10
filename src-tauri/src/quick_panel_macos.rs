@@ -1,4 +1,5 @@
 use std::cell::RefCell;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use objc2::{define_class, msg_send, rc::Retained, MainThreadOnly};
 use objc2_app_kit::{
@@ -7,6 +8,38 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize, NSString};
 use tauri::WebviewWindow;
+
+static RTL: AtomicBool = AtomicBool::new(false);
+
+fn draggable_header(x: f64, width: f64, rtl: bool) -> bool {
+    if rtl {
+        x > 48.0
+    } else {
+        x < width - 48.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::draggable_header;
+
+    #[test]
+    fn leaves_close_control_interactive_in_both_directions() {
+        assert!(draggable_header(100.0, 680.0, false));
+        assert!(!draggable_header(660.0, 680.0, false));
+        assert!(!draggable_header(20.0, 680.0, true));
+        assert!(draggable_header(100.0, 680.0, true));
+    }
+}
+
+pub(super) fn set_language(rtl: bool, title: &str) {
+    RTL.store(rtl, Ordering::Relaxed);
+    PANEL.with(|cell| {
+        if let Some(panel) = cell.borrow().as_ref() {
+            panel.setTitle(&NSString::from_str(title));
+        }
+    });
+}
 
 define_class!(
     #[unsafe(super(NSPanel))]
@@ -27,7 +60,7 @@ define_class!(
             let frame = self.frame();
             if event.r#type() == NSEventType::LeftMouseDown
                 && location.y > frame.size.height - 48.0
-                && location.x < frame.size.width - 48.0
+                && draggable_header(location.x, frame.size.width, RTL.load(Ordering::Relaxed))
             {
                 self.performWindowDragWithEvent(event);
                 return;

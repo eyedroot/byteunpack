@@ -1,4 +1,5 @@
 import type { Preferences } from "./preferences";
+import { useI18n } from "./i18n";
 
 const light = [
   { id: "paper", label: "Paper" },
@@ -64,16 +65,17 @@ export function ThemePreview({
   darkTheme: Preferences["darkTheme"];
   onChange: (patch: Partial<Preferences>) => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className="theme-preview-groups">
       <PaletteChoices
-        title="Light themes"
+        title={t("Light themes")}
         palettes={light}
         selected={lightTheme}
         onSelect={(lightTheme) => onChange({ lightTheme })}
       />
       <PaletteChoices
-        title="Dark themes"
+        title={t("Dark themes")}
         palettes={dark}
         selected={darkTheme}
         onSelect={(darkTheme) => onChange({ darkTheme })}
