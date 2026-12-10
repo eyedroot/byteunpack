@@ -91,6 +91,15 @@ textarea,
   padding-inline-start: var(--space-3);
 }
 
+.update-notice {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--chrome);
+}
+
 [dir="rtl"] .app-shell[data-platform="mac"] .titlebar {
   padding-left: 84px;
   padding-right: var(--space-3);
@@ -754,19 +763,6 @@ textarea,
   background: var(--editor);
   font: var(--text-sm) / var(--leading-code) var(--font-mono);
   white-space: pre-wrap;
-}
-
-.update-pill {
-  position: fixed;
-  z-index: 4;
-  inset-inline-end: var(--space-4);
-  inset-block-end: var(--space-4);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow-floating);
 }
 
 .tab-drop-preview {

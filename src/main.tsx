@@ -15,6 +15,7 @@ import { readText } from "@tauri-apps/plugin-clipboard-manager";
 import { findNext, findPrevious, openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
 import {
+  Download,
   FileDiff,
   PanelBottom,
   PanelRight,
@@ -822,6 +823,14 @@ function App() {
           </IconButton>
         </div>
       </header>
+      {update?.updateAvailable && (
+        <div className="update-notice">
+          <Button variant="primary" aria-haspopup="dialog" onClick={() => setUpdateOpen(true)}>
+            <Download aria-hidden="true" />
+            {t("ByteUnpack {version} is available", { version: update.latest ?? "" })}
+          </Button>
+        </div>
+      )}
       <div
         className="body"
         data-sidebar-collapsed={sidebarCollapsed || undefined}
@@ -1055,14 +1064,6 @@ function App() {
           })}
         </SplitEditors>
       </div>
-      {update?.updateAvailable && (
-        <button
-          className="update-pill"
-          onClick={() => setUpdateOpen(true)}
-        >
-          {t("ByteUnpack {version} is available", { version: update.latest ?? "" })}
-        </button>
-      )}
       {persistenceError && (
         <div className="workspace-storage-status workspace-storage-alert" role="alert">
           {t("Workspace storage")}: {persistenceError}

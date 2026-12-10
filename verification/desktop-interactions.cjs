@@ -1248,6 +1248,16 @@ test("automatic updates check at startup, and Settings can reopen the same offer
     assert.equal(checks(), 1);
     await dialog.getByRole("button", { name: "Later" }).click();
     await dialog.waitFor({ state: "hidden" });
+    await page.setViewportSize({ width: 780, height: 560 });
+    const offerButton = page.getByRole("button", { name: `ByteUnpack ${nextVersion} is available` });
+    await offerButton.waitFor();
+    const offerBounds = await offerButton.boundingBox();
+    const workspaceBounds = await page.locator(".body").boundingBox();
+    assert.ok(offerBounds && workspaceBounds && offerBounds.y + offerBounds.height <= workspaceBounds.y);
+    await offerButton.press("Enter");
+    await dialog.waitFor();
+    assert.equal(checks(), 1, "Reopening a known offer should not check again");
+    await dialog.getByRole("button", { name: "Later" }).click();
     bridge.update = new Error("Offline");
     await page.reload();
     await dialog.waitFor();
@@ -1270,7 +1280,6 @@ test("automatic updates check at startup, and Settings can reopen the same offer
     assert.ok(bridge.calls.some((call) => call.command === "show_main_window"));
     assert.equal(checks(), 4);
     await dialog.getByRole("button", { name: "Later" }).click();
-    const offerButton = page.getByRole("button", { name: `ByteUnpack ${nextVersion} is available` });
     await offerButton.waitFor();
     bridge.update = { current: currentVersion, latest: currentVersion, updateAvailable: false };
     await toggle.check();
