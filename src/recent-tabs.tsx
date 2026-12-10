@@ -61,7 +61,17 @@ export function useRecentTabs(
     tabId: tab.id,
     groupId,
   }));
-  return valid;
+  const visited = new Set(valid.map(({ tab, groupId }) => `${groupId}/${tab.id}`));
+  const tabsById = new Map(tabs.map((tab) => [tab.id, tab]));
+  const unvisited = groups.flatMap(({ id: groupId, tabIds }, index) =>
+    tabIds.flatMap((tabId) => {
+      const tab = tabsById.get(tabId);
+      return tab && !visited.has(`${groupId}/${tabId}`)
+        ? [{ tab, groupId, groupNumber: index + 1 }]
+        : [];
+    }),
+  );
+  return [...valid, ...unvisited];
 }
 
 export function RecentTabs({

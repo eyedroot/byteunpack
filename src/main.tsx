@@ -239,7 +239,7 @@ function App() {
   const editorFont = useEditorFont(preferences.fontFamily);
   const theme = useResolvedTheme(preferences.theme);
   const activePalette = paletteForTheme(preferences, theme);
-  const { update, updateOpen, setUpdateOpen } = useUpdateOffer(preferences.autoUpdate);
+  const { update, updateOpen, setUpdateOpen, replaceOffer } = useUpdateOffer(preferences.autoUpdate);
   const { autoRun, layout } = preferences;
   const filePicker = useRef<HTMLInputElement>(null);
   const renameButton = useRef<HTMLButtonElement>(null);
@@ -1086,7 +1086,7 @@ function App() {
           }}
         />
       )}
-      {update && updateOpen && !pendingClose && <UpdateDialog update={update} beforeInstall={flushWorkspace} onClose={() => setUpdateOpen(false)} />}
+      {update && updateOpen && !pendingClose && <UpdateDialog update={update} beforeInstall={flushWorkspace} onClose={() => setUpdateOpen(false)} onOfferChanged={replaceOffer} />}
       {recentTabsOpen && (
         <RecentTabs
           entries={recentTabs}

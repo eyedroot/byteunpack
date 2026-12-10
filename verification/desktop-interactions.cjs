@@ -1310,7 +1310,7 @@ test("signed updates show progress, cancel and retry, then install on explicit c
       await progress({ downloaded: 64, total: 100 });
       return new Promise((resolve) => { resolveDownload = resolve; });
     };
-    bridge.cancelUpdate = () => resolveDownload(false);
+    bridge.cancelUpdate = () => resolveDownload({ status: "canceled" });
     await download.click();
     await dialog.getByText("64%", { exact: true }).waitFor();
     await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -1324,7 +1324,7 @@ test("signed updates show progress, cancel and retry, then install on explicit c
     bridge.downloadUpdate = async () => { throw Error("Signature verification failed"); };
     await download.click();
     await dialog.getByRole("alert").filter({ hasText: "Signature verification failed" }).waitFor();
-    bridge.downloadUpdate = async () => true;
+    bridge.downloadUpdate = async () => ({ status: "ready" });
     await download.click();
     const install = dialog.getByRole("button", { name: "Install and Restart" });
     await install.waitFor();
@@ -1341,6 +1341,40 @@ test("signed updates show progress, cancel and retry, then install on explicit c
     await dialog.getByRole("heading", { name: "Update installed" }).waitFor();
     await dialog.getByText("Quit and reopen ByteUnpack to finish the update.").waitFor();
     assert.equal(await install.count(), 0);
+  });
+});
+
+test("a changed update offer replaces the stale version before download and a withdrawn offer clears it", async () => {
+  await withApp(async ({ page, context, url, bridge }) => {
+    const initial = {
+      current: currentVersion,
+      latest: `v${nextVersion}`,
+      updateAvailable: true,
+      canInstall: true,
+      notes: "Previous release notes",
+    };
+    const replacement = { ...initial, latest: "v9.9.9", notes: "New release notes" };
+    bridge.update = initial;
+    const settings = await context.newPage();
+    await settings.goto(url + "/#settings");
+    await settings.getByRole("button", { name: "General", exact: true }).click();
+    await settings.getByRole("button", { name: "Check now", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "ByteUnpack update available" });
+    await dialog.getByText("Previous release notes").waitFor();
+    bridge.downloadUpdate = async () => ({ status: "changed", update: replacement });
+    await dialog.getByRole("button", { name: "Download Update" }).click();
+    await dialog.getByText("New release notes").waitFor();
+    assert.ok((await dialog.innerText()).includes("9.9.9"));
+    assert.equal(bridge.calls.filter((call) => call.command === "download_update").length, 1);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("byteunpack-available-update")).latest), "v9.9.9");
+    await dialog.getByRole("button", { name: "Later" }).click();
+    await page.getByRole("button", { name: "ByteUnpack v9.9.9 is available" }).click();
+    await dialog.getByText("New release notes").waitFor();
+    bridge.downloadUpdate = async () => ({ status: "changed", update: null });
+    await dialog.getByRole("button", { name: "Download Update" }).click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal(await page.getByRole("button", { name: "ByteUnpack v9.9.9 is available" }).count(), 0);
+    assert.equal(await page.evaluate(() => localStorage.getItem("byteunpack-available-update")), "null");
   });
 });
 
@@ -1876,6 +1910,44 @@ test("sidebar tool icons follow the tabs and docking previews show the landing z
     await right.waitFor({ state: "detached" });
     assert.equal(await left.getByRole("tab").count(), 2);
   });
+});
+
+test("Cmd+E lists unopened restored tabs, including tabs with the same file name", async () => {
+  const tabs = ["active", "first-file", "second-file"].map((id) => ({
+    id,
+    name: id === "active" ? "Active tab" : "latest.json",
+    toolId: "json",
+    mode: "format",
+    input: JSON.stringify({ id }),
+    secondary: "",
+    parameters: {},
+  }));
+  const group = { id: "group-1", tabIds: tabs.map((tab) => tab.id), activeId: "active" };
+  const workspaceLayout = {
+    tabs: tabs.map(({ id, name, toolId, mode }) => ({ id, name, toolId, mode })),
+    groups: [group],
+    activeId: group.activeId,
+    activeGroupId: group.id,
+    splitDirection: null,
+    nextNumber: 4,
+  };
+  await withApp(async ({ page, bridge }) => {
+    const input = page.getByRole("textbox", { name: "Input", exact: true });
+    await input.filter({ hasText: "active" }).waitFor();
+    await page.keyboard.press("Meta+e");
+    const modal = page.getByRole("dialog", { name: "Recent tabs" });
+    await modal.waitFor();
+    assert.equal(await modal.getByRole("option").count(), 3);
+    await modal.getByRole("combobox").fill("latest.json");
+    const options = modal.getByRole("option");
+    assert.equal(await options.count(), 2);
+    const loaded = () => bridge.calls.filter(({ command }) => command === "workspace_load_tab")
+      .map(({ args }) => args.id);
+    assert.deepEqual(loaded(), ["active"]);
+    await options.nth(1).click();
+    await input.filter({ hasText: "second-file" }).waitFor();
+    assert.deepEqual(loaded(), ["active", "second-file"]);
+  }, { restoreWorkspace: true, workspaceLayout, workspaceTabs: tabs });
 });
 
 test("Cmd+E selects the previous tab by recent use and searches across split groups", async () => {

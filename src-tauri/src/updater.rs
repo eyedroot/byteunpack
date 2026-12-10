@@ -37,6 +37,19 @@ pub(super) struct Progress {
     total: Option<u64>,
 }
 
+#[derive(Serialize)]
+#[serde(tag = "status", rename_all = "camelCase")]
+pub(super) enum DownloadResult {
+    Canceled,
+    Changed { update: Option<crate::release::UpdateStatus> },
+    Ready,
+}
+
+enum CheckedDownload {
+    Changed(Option<crate::release::UpdateStatus>),
+    Ready(Update, Vec<u8>),
+}
+
 fn ensure_main(window: &WebviewWindow) -> Result<(), String> {
     if !SUPPORTED || window.label() != "main" {
         return Err("In-app updates are unavailable in this window.".into());
@@ -51,7 +64,7 @@ pub(super) async fn download_update(
     version: String,
     request_id: String,
     on_progress: Channel<Progress>,
-) -> Result<bool, String> {
+) -> Result<DownloadResult, String> {
     ensure_main(&window)?;
     let expected = version.trim_start_matches('v');
     let state = app.state::<UpdateState>();
@@ -69,13 +82,19 @@ pub(super) async fn download_update(
 
     let result = tokio::select! {
         biased;
-        _ = canceled => return Ok(false),
+        _ = canceled => return Ok(DownloadResult::Canceled),
         result = async {
             let update = check(&app, Duration::from_secs(300))
                 .await
-                .map_err(|error| format!("Could not check the update: {error}"))?
-                .filter(|update| update.version == expected)
-                .ok_or("The available update changed. Check for updates again.")?;
+                .map_err(|error| format!("Could not check the update: {error}"))?;
+            let Some(update) = update else {
+                return Ok(CheckedDownload::Changed(None));
+            };
+            if update.version != expected {
+                return Ok(CheckedDownload::Changed(Some(
+                    crate::release::installable_update_status(&app.package_info().version.to_string(), &update),
+                )));
+            }
             if update.download_url.scheme() != "https" {
                 return Err("The update download requires HTTPS.".into());
             }
@@ -90,23 +109,26 @@ pub(super) async fn download_update(
                 )
                 .await
                 .map_err(|error| format!("Could not download or verify the update: {error}"))?;
-            Ok::<_, String>((update, bytes))
+            Ok::<_, String>(CheckedDownload::Ready(update, bytes))
         } => result,
     };
 
     let mut operation = state.0.lock().map_err(|error| error.to_string())?;
     if !matches!(operation.as_ref(), Some(Operation::Downloading { request_id: active, .. }) if active == &request_id)
     {
-        return Ok(false);
+        return Ok(DownloadResult::Canceled);
     }
     *operation = None;
-    let (update, bytes) = result?;
+    let (update, bytes) = match result? {
+        CheckedDownload::Changed(update) => return Ok(DownloadResult::Changed { update }),
+        CheckedDownload::Ready(update, bytes) => (update, bytes),
+    };
     *operation = Some(Operation::Ready {
         request_id,
         update: Box::new(update),
         bytes,
     });
-    Ok(true)
+    Ok(DownloadResult::Ready)
 }
 
 #[tauri::command]

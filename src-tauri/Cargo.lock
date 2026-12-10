@@ -558,7 +558,7 @@ dependencies = [
 
 [[package]]
 name = "byteunpack-core"
-version = "0.1.10"
+version = "0.1.11"
 dependencies = [
  "ammonia",
  "base64 0.22.1",
@@ -603,7 +603,7 @@ dependencies = [
 
 [[package]]
 name = "byteunpack-desktop"
-version = "0.1.10"
+version = "0.1.11"
 dependencies = [
  "base64 0.22.1",
  "block2",

@@ -1,11 +1,18 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { useAutomaticUpdates, type UpdateResult } from "./preferences";
+import { AVAILABLE_UPDATE_KEY, useAutomaticUpdates, type UpdateResult } from "./preferences";
 
 export function useUpdateOffer(enabled: boolean) {
   const automaticUpdate = useAutomaticUpdates(enabled);
   const [update, setUpdate] = useState<UpdateResult | null>(null);
   const [updateOpen, setUpdateOpen] = useState(false);
+  const replaceOffer = useCallback((offer: UpdateResult | null) => {
+    try {
+      localStorage.setItem(AVAILABLE_UPDATE_KEY, JSON.stringify(offer));
+    } catch {}
+    setUpdate(offer);
+    if (!offer) setUpdateOpen(false);
+  }, []);
 
   useEffect(() => {
     if (automaticUpdate === undefined) return;
@@ -31,5 +38,5 @@ export function useUpdateOffer(enabled: boolean) {
     };
   }, []);
 
-  return { update, updateOpen, setUpdateOpen };
+  return { update, updateOpen, setUpdateOpen, replaceOffer };
 }

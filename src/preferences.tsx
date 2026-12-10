@@ -47,7 +47,7 @@ export const defaultPreferences: Preferences = {
 const PREFERENCES_KEY = "byteunpack-preferences";
 const LEGACY_THEME_KEY = "byteunpack-theme";
 const PREFERENCES_EVENT = "preferences-changed";
-const AVAILABLE_UPDATE_KEY = "byteunpack-available-update";
+export const AVAILABLE_UPDATE_KEY = "byteunpack-available-update";
 const UPDATE_INTERVAL = 60 * 60 * 1000;
 
 export type UpdateResult = {

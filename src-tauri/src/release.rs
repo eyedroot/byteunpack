@@ -17,6 +17,17 @@ pub(super) struct UpdateStatus {
     pub(super) can_install: bool,
 }
 
+pub(super) fn installable_update_status(current: &str, update: &tauri_plugin_updater::Update) -> UpdateStatus {
+    UpdateStatus {
+        current: current.to_owned(),
+        latest: Some(format!("v{}", update.version)),
+        update_available: true,
+        release_url: Some(RELEASES_URL.to_owned()),
+        notes: update.body.clone(),
+        can_install: true,
+    }
+}
+
 #[derive(Deserialize)]
 pub(super) struct LatestRelease {
     pub(super) tag_name: String,
@@ -58,14 +69,7 @@ pub(super) async fn check_for_updates(app: tauri::AppHandle) -> Result<UpdateSta
     if updater::SUPPORTED {
         match updater::check(&app, Duration::from_secs(10)).await {
             Ok(Some(update)) => {
-                return Ok(UpdateStatus {
-                    current,
-                    latest: Some(format!("v{}", update.version)),
-                    update_available: true,
-                    release_url: Some(RELEASES_URL.to_owned()),
-                    notes: update.body,
-                    can_install: true,
-                });
+                return Ok(installable_update_status(&current, &update));
             }
             Ok(None) => {
                 return update_status(

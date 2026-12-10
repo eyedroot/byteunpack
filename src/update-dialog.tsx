@@ -7,6 +7,10 @@ import "./update-dialog.css";
 
 type Progress = { downloaded: number; total: number | null };
 type Stage = "available" | "downloading" | "ready" | "installing" | "installed";
+type DownloadResult =
+  | { status: "canceled" }
+  | { status: "changed"; update: UpdateResult | null }
+  | { status: "ready" };
 
 const titles: Record<Stage, string> = {
   available: "ByteUnpack update available",
@@ -28,16 +32,19 @@ export function UpdateDialog({
   update,
   onClose,
   beforeInstall,
+  onOfferChanged,
 }: {
   update: UpdateResult;
   onClose: () => void;
   beforeInstall: () => Promise<void>;
+  onOfferChanged: (offer: UpdateResult | null) => void;
 }) {
   const { t, formatNumber } = useI18n();
   const dialog = useRef<HTMLDialogElement>(null);
   const request = useRef<string | null>(null);
-  const [offer] = useState(update);
+  const [acceptedOffer, setAcceptedOffer] = useState(update);
   const [stage, setStage] = useState<Stage>("available");
+  const offer = stage === "available" ? update : acceptedOffer;
   const [progress, setProgress] = useState<Progress>({ downloaded: 0, total: null });
   const [error, setError] = useState("");
   const [canceling, setCanceling] = useState(false);
@@ -74,6 +81,7 @@ export function UpdateDialog({
     if (!offer.latest || request.current) return;
     setError("");
     setProgress({ downloaded: 0, total: null });
+    setAcceptedOffer(offer);
     setStage("downloading");
     const requestId = crypto.getRandomValues(new Uint32Array(4)).join("-");
     request.current = requestId;
@@ -82,14 +90,19 @@ export function UpdateDialog({
       if (request.current === requestId) setProgress(value);
     };
     try {
-      const complete = await invoke<boolean>("download_update", {
+      const result = await invoke<DownloadResult>("download_update", {
         version: offer.latest,
         requestId,
         onProgress,
       });
       if (request.current !== requestId) return;
-      if (!complete) request.current = null;
-      setStage(complete ? "ready" : "available");
+      if (result.status === "ready") {
+        setStage("ready");
+      } else {
+        request.current = null;
+        setStage("available");
+        if (result.status === "changed") onOfferChanged(result.update);
+      }
     } catch (reason) {
       if (request.current !== requestId) return;
       request.current = null;
