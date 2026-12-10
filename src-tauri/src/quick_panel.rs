@@ -30,6 +30,13 @@ pub(super) struct ShortcutStatus {
     listening: bool,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct QuickPanelAppearance {
+    transparent: bool,
+    transparency_supported: bool,
+}
+
 fn show(app: &AppHandle, input: Option<String>) -> Result<(), String> {
     let window = match app.get_webview_window(LABEL) {
         Some(window) => window,
@@ -209,6 +216,48 @@ async fn with_main_thread<T: Send + 'static>(
     })
     .map_err(|error| error.to_string())?;
     receive.await.map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub(super) async fn quick_panel_appearance(
+    window: WebviewWindow,
+) -> Result<QuickPanelAppearance, String> {
+    ensure_window(&window, "settings")?;
+    #[cfg(target_os = "macos")]
+    return with_main_thread(window.app_handle().clone(), |app| {
+        Ok(QuickPanelAppearance {
+            transparent: crate::quick_panel_macos::transparency(app)?,
+            transparency_supported: true,
+        })
+    })
+    .await;
+    #[cfg(not(target_os = "macos"))]
+    Ok(QuickPanelAppearance {
+        transparent: false,
+        transparency_supported: false,
+    })
+}
+
+#[tauri::command]
+pub(super) async fn set_quick_panel_transparency(
+    window: WebviewWindow,
+    enabled: bool,
+) -> Result<QuickPanelAppearance, String> {
+    ensure_window(&window, "settings")?;
+    #[cfg(target_os = "macos")]
+    return with_main_thread(window.app_handle().clone(), move |app| {
+        crate::quick_panel_macos::set_transparency(app, enabled)?;
+        Ok(QuickPanelAppearance {
+            transparent: enabled,
+            transparency_supported: true,
+        })
+    })
+    .await;
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = enabled;
+        Err("Quick Panel transparency is unavailable on this platform.".into())
+    }
 }
 
 #[tauri::command]

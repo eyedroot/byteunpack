@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useI18n } from "./i18n";
 
@@ -9,11 +9,21 @@ type ShortcutStatus = {
   listening: boolean;
 };
 
+type QuickPanelAppearance = {
+  transparent: boolean;
+  transparencySupported: boolean;
+};
+
 export function QuickPanelSettings() {
   const { t } = useI18n();
   const [status, setStatus] = useState<ShortcutStatus | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [appearance, setAppearance] = useState<QuickPanelAppearance | null>(null);
+  const [appearancePending, setAppearancePending] = useState(false);
+  const appearanceChange = useRef(false);
+  const appearanceRequest = useRef(0);
+  const mounted = useRef(false);
 
   const refresh = useCallback(() => {
     void invoke<ShortcutStatus>("quick_panel_shortcut_status")
@@ -21,11 +31,51 @@ export function QuickPanelSettings() {
       .catch((reason) => setError(String(reason)));
   }, []);
 
+  const refreshAppearance = useCallback(() => {
+    if (appearanceChange.current) return;
+    const request = ++appearanceRequest.current;
+    void invoke<QuickPanelAppearance>("quick_panel_appearance")
+      .then((result) => {
+        if (mounted.current && request === appearanceRequest.current) setAppearance(result);
+      })
+      .catch((reason) => {
+        if (mounted.current && request === appearanceRequest.current) setError(String(reason));
+      });
+  }, []);
+
   useEffect(() => {
+    mounted.current = true;
     refresh();
+    refreshAppearance();
     window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
-  }, [refresh]);
+    window.addEventListener("focus", refreshAppearance);
+    return () => {
+      mounted.current = false;
+      appearanceRequest.current++;
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("focus", refreshAppearance);
+    };
+  }, [refresh, refreshAppearance]);
+
+  async function changeAppearance(enabled: boolean) {
+    if (appearanceChange.current) return;
+    appearanceChange.current = true;
+    appearanceRequest.current++;
+    setAppearancePending(true);
+    setError("");
+    try {
+      const result = await invoke<QuickPanelAppearance>("set_quick_panel_transparency", { enabled });
+      if (mounted.current) setAppearance(result);
+    } catch (reason) {
+      if (mounted.current) setError(String(reason));
+    } finally {
+      appearanceChange.current = false;
+      if (mounted.current) {
+        setAppearancePending(false);
+        refreshAppearance();
+      }
+    }
+  }
 
   async function changeShortcut(enabled: boolean) {
     setPending(true);
@@ -53,6 +103,20 @@ export function QuickPanelSettings() {
           {t("Open Quick Panel")}
         </button>
       </div>
+      {appearance?.transparencySupported && (
+        <label className="preferences-row">
+          <span>
+            <strong>{t("Transparent Quick Panel")}</strong>
+            <small>{t("Make the Quick Panel slightly transparent.")}</small>
+          </span>
+          <input
+            type="checkbox"
+            checked={appearance.transparent}
+            disabled={appearancePending}
+            onChange={(event) => void changeAppearance(event.target.checked)}
+          />
+        </label>
+      )}
       {status?.supported && (
         <>
           <label className="preferences-row">

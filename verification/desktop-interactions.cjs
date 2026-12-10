@@ -374,6 +374,55 @@ test("Quick Panel resizes side-by-side editors and stacks them in narrow windows
   });
 });
 
+test("Quick Panel header does not select text during a drag while the editor remains selectable", async () => {
+  await withApp(async ({ context, url }) => {
+    const panel = await context.newPage();
+    await panel.goto(url + "/#quick-panel");
+    const title = panel.getByRole("heading", { name: "Quick Panel", exact: true });
+    const bounds = await title.boundingBox();
+    assert.ok(bounds);
+    await panel.mouse.move(bounds.x + 1, bounds.y + bounds.height / 2);
+    await panel.mouse.down();
+    await panel.mouse.move(bounds.x + bounds.width - 1, bounds.y + bounds.height / 2, { steps: 12 });
+    await panel.mouse.up();
+    assert.equal(await panel.evaluate(() => window.getSelection().toString()), "");
+    assert.equal(await panel.locator(".quick-title img").getAttribute("draggable"), "false");
+
+    const example = '{"format":"JSON"}';
+    await panel.getByRole("textbox", { name: "Quick Panel input" }).fill(example);
+    await panel.keyboard.press("Meta+a");
+    assert.equal(await panel.evaluate(() => window.getSelection().toString()), example);
+  });
+});
+
+test("Quick Panel transparency is opt-in and follows the saved native setting", async () => {
+  await withApp(async ({ context, url, bridge }) => {
+    const settings = await context.newPage();
+    await settings.goto(url + "/#settings");
+    const general = settings.getByRole("button", { name: "General", exact: true });
+    await general.click();
+    const option = settings.getByRole("checkbox", { name: /Transparent Quick Panel/ });
+    await option.waitFor();
+    assert.equal(await option.isChecked(), false);
+
+    await option.click();
+    await option.and(settings.locator(":checked")).waitFor();
+    assert.equal(bridge.quickPanelAppearance.transparent, true);
+    await settings.reload();
+    await general.click();
+    await option.and(settings.locator(":checked")).waitFor();
+
+    bridge.setQuickPanelTransparency = () => { throw new Error("Appearance settings could not be saved"); };
+    await option.click();
+    await settings.getByRole("alert").filter({ hasText: "Appearance settings could not be saved" }).waitFor();
+    assert.equal(await option.isChecked(), true);
+    bridge.setQuickPanelTransparency = undefined;
+    await option.click();
+    await option.and(settings.locator(":not(:checked)")).waitFor();
+    assert.equal(bridge.quickPanelAppearance.transparent, false);
+  });
+});
+
 test("Quick Panel shortcut is opt-in and the panel opens without Input Monitoring", async () => {
   await withApp(async ({ context, url, bridge }) => {
     const settings = await context.newPage();

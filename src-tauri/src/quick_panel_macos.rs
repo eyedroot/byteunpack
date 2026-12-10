@@ -1,15 +1,23 @@
 use std::cell::RefCell;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use crate::quick_panel_state::PanelState;
 use objc2::{define_class, msg_send, rc::Retained, MainThreadOnly};
 use objc2_app_kit::{
-    NSBackingStoreType, NSEvent, NSEventType, NSPanel, NSResponder, NSWindow,
-    NSWindowButton, NSWindowCollectionBehavior, NSWindowStyleMask, NSWindowTitleVisibility,
+    NSBackingStoreType, NSEvent, NSEventType, NSPanel, NSResponder, NSWindow, NSWindowButton,
+    NSWindowCollectionBehavior, NSWindowStyleMask, NSWindowTitleVisibility,
 };
 use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize, NSString};
-use tauri::WebviewWindow;
+use tauri::{AppHandle, Manager, WebviewWindow};
 
 static RTL: AtomicBool = AtomicBool::new(false);
+
+#[derive(Clone, Copy)]
+struct HeaderDrag {
+    pointer: NSPoint,
+    origin: NSPoint,
+}
 
 fn draggable_header(x: f64, width: f64, rtl: bool) -> bool {
     if rtl {
@@ -56,22 +64,102 @@ define_class!(
 
         #[unsafe(method(sendEvent:))]
         fn send_event(&self, event: &NSEvent) {
-            let location = event.locationInWindow();
-            let frame = self.frame();
-            if event.r#type() == NSEventType::LeftMouseDown
-                && location.y > frame.size.height - 48.0
-                && draggable_header(location.x, frame.size.width, RTL.load(Ordering::Relaxed))
+            let kind = event.r#type();
+            if kind == NSEventType::LeftMouseDown {
+                let location = event.locationInWindow();
+                let frame = self.frame();
+                let on_header = location.y > frame.size.height - 48.0
+                    && draggable_header(location.x, frame.size.width, RTL.load(Ordering::Relaxed));
+                HEADER_DRAG.with(|drag| *drag.borrow_mut() = on_header.then(|| HeaderDrag {
+                    pointer: NSEvent::mouseLocation(),
+                    origin: frame.origin,
+                }));
+                if on_header {
+                    return;
+                }
+            } else if kind == NSEventType::LeftMouseDragged {
+                if let Some(drag) = HEADER_DRAG.with(|drag| *drag.borrow()) {
+                    let pointer = NSEvent::mouseLocation();
+                    self.setFrameOrigin(NSPoint::new(
+                        drag.origin.x + pointer.x - drag.pointer.x,
+                        drag.origin.y + pointer.y - drag.pointer.y,
+                    ));
+                    return;
+                }
+            } else if kind == NSEventType::LeftMouseUp
+                && HEADER_DRAG.with(|drag| drag.borrow_mut().take().is_some())
             {
-                self.performWindowDragWithEvent(event);
+                save_panel(self);
                 return;
             }
             unsafe { let _: () = msg_send![super(self), sendEvent: event]; }
+            if kind == NSEventType::LeftMouseUp {
+                save_panel(self);
+            }
         }
     }
 );
 
 thread_local! {
     static PANEL: RefCell<Option<Retained<QuickPanel>>> = const { RefCell::new(None) };
+    static STATE_PATH: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
+    static LAST_FRAME: RefCell<Option<NSRect>> = const { RefCell::new(None) };
+    static HEADER_DRAG: RefCell<Option<HeaderDrag>> = const { RefCell::new(None) };
+}
+
+fn state_path(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path()
+        .app_config_dir()
+        .map(|directory| directory.join("quick-panel.json"))
+        .map_err(|error| error.to_string())
+}
+
+fn save_panel(panel: &NSWindow) {
+    let frame = panel.frame();
+    let previous = LAST_FRAME.with(|value| *value.borrow());
+    if previous == Some(frame) {
+        return;
+    }
+    STATE_PATH.with(|value| {
+        let value = value.borrow();
+        let Some(path) = value.as_ref() else { return };
+        let mut state = PanelState::read(path);
+        let resized = previous.is_none_or(|previous| previous.size != frame.size);
+        crate::quick_panel_position::capture(panel, &mut state, resized);
+        if let Err(error) = state.write(path) {
+            eprintln!("Could not save Quick Panel position: {error}");
+        } else {
+            LAST_FRAME.with(|value| *value.borrow_mut() = Some(frame));
+        }
+    });
+}
+
+pub(super) fn save_on_exit() {
+    if MainThreadMarker::new().is_none() {
+        return;
+    }
+    PANEL.with(|value| {
+        if let Some(panel) = value.borrow().as_ref().filter(|panel| panel.isVisible()) {
+            save_panel(panel);
+        }
+    });
+}
+
+pub(super) fn transparency(app: &AppHandle) -> Result<bool, String> {
+    Ok(PanelState::read(&state_path(app)?).transparent)
+}
+
+pub(super) fn set_transparency(app: &AppHandle, enabled: bool) -> Result<(), String> {
+    let path = state_path(app)?;
+    let mut state = PanelState::read(&path);
+    state.transparent = enabled;
+    state.write(&path)?;
+    PANEL.with(|value| {
+        if let Some(panel) = value.borrow().as_ref() {
+            panel.setAlphaValue(if enabled { 0.92 } else { 1.0 });
+        }
+    });
+    Ok(())
 }
 
 fn panel_for(
@@ -128,8 +216,17 @@ fn panel_for(
 
 pub(super) fn show(window: &WebviewWindow) -> Result<(), String> {
     let mtm = MainThreadMarker::new().ok_or("Quick Panel requires the main thread")?;
+    let path = state_path(window.app_handle())?;
+    STATE_PATH.with(|value| *value.borrow_mut() = Some(path.clone()));
     let panel = panel_for(window, mtm)?;
-    crate::quick_panel_position::place_at_pointer(&panel, mtm);
+    HEADER_DRAG.with(|drag| *drag.borrow_mut() = None);
+    if panel.isVisible() {
+        save_panel(&panel);
+    }
+    let state = PanelState::read(&path);
+    panel.setAlphaValue(if state.transparent { 0.92 } else { 1.0 });
+    crate::quick_panel_position::place_at_pointer(&panel, mtm, &state);
+    LAST_FRAME.with(|value| *value.borrow_mut() = Some(panel.frame()));
     panel.makeKeyAndOrderFront(None);
     window
         .with_webview(|webview| {
@@ -147,8 +244,10 @@ pub(super) fn show(window: &WebviewWindow) -> Result<(), String> {
 
 pub(super) fn hide() -> Result<(), String> {
     MainThreadMarker::new().ok_or("Quick Panel requires the main thread")?;
+    HEADER_DRAG.with(|drag| *drag.borrow_mut() = None);
     PANEL.with(|cell| {
         if let Some(panel) = cell.borrow().as_ref() {
+            save_panel(panel);
             panel.orderOut(None);
         }
     });

@@ -67,6 +67,7 @@ async function withApp(test, {
       update: { current: currentVersion, latest: null, updateAvailable: false },
       quickPanelInput: null,
       quickPanelShortcut: { supported: true, enabled: false, permitted: false, listening: false },
+      quickPanelAppearance: { transparent: false, transparencySupported: true },
       phpRuntimeRequests: [],
       offlinePhpRuntimes: false,
     };
@@ -176,6 +177,12 @@ async function withApp(test, {
             return bridge.setDefaultFileApp?.(args);
           case "quick_panel_shortcut_status":
             return bridge.quickPanelShortcut;
+          case "quick_panel_appearance":
+            return bridge.quickPanelAppearance;
+          case "set_quick_panel_transparency":
+            if (bridge.setQuickPanelTransparency) await bridge.setQuickPanelTransparency(args.enabled);
+            bridge.quickPanelAppearance.transparent = args.enabled;
+            return bridge.quickPanelAppearance;
           case "set_quick_panel_shortcut":
             bridge.quickPanelShortcut.enabled = args.enabled;
             bridge.quickPanelShortcut.listening = args.enabled && bridge.quickPanelShortcut.permitted;

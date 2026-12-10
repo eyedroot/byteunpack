@@ -12,6 +12,8 @@ mod quick_panel_macos;
 #[cfg(target_os = "macos")]
 mod quick_panel_position;
 #[cfg(target_os = "macos")]
+mod quick_panel_state;
+#[cfg(target_os = "macos")]
 mod relaunch;
 mod release;
 mod rust_runner;
@@ -168,6 +170,8 @@ pub fn run() {
             quick_panel::open_quick_panel,
             quick_panel::take_quick_panel_input,
             quick_panel::hide_quick_panel,
+            quick_panel::quick_panel_appearance,
+            quick_panel::set_quick_panel_transparency,
             quick_panel::quick_panel_shortcut_status,
             quick_panel::set_quick_panel_shortcut,
             input_monitoring_settings::open_input_monitoring_settings,
@@ -190,6 +194,8 @@ pub fn run() {
         .expect("failed to build ByteUnpack")
         .run(|app, event| {
             if let tauri::RunEvent::ExitRequested { code, api, .. } = &event {
+                #[cfg(target_os = "macos")]
+                quick_panel_macos::save_on_exit();
                 workspace_ipc::flush_before_exit(app, *code, api);
             }
             #[cfg(target_os = "macos")]

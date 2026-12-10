@@ -194,7 +194,7 @@ export function QuickPanel() {
     >
       <header className="quick-header" data-tauri-drag-region>
         <div className="quick-title" data-tauri-drag-region>
-          <img src="/update-icon.png" alt="" data-tauri-drag-region />
+          <img src="/update-icon.png" alt="" draggable={false} data-tauri-drag-region />
           <h1 data-tauri-drag-region>{t("Quick Panel")}</h1>
         </div>
         <IconButton aria-label={t("Close Quick Panel")} onClick={hide}><X /></IconButton>
