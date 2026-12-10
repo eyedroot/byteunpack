@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   bindingFromEvent,
   defaultShortcuts,
@@ -31,6 +31,9 @@ function event(
 }
 
 describe("keyboard shortcuts", () => {
+  beforeEach(() => vi.stubGlobal("navigator", { platform: "MacIntel" }));
+  afterEach(() => vi.unstubAllGlobals());
+
   it("preserves the existing tab and split defaults and round-trips the global shortcut", () => {
     expect(
       findShortcutAction(
@@ -74,17 +77,13 @@ describe("keyboard shortcuts", () => {
 
   it("uses Control on Windows while keeping saved Command defaults portable", () => {
     vi.stubGlobal("navigator", { platform: "Win32" });
-    try {
-      expect(findShortcutAction(defaultShortcuts, event("KeyK", { ctrlKey: true }))).toBe("toolSearch");
-      expect(findShortcutAction(defaultShortcuts, event("Tab", { ctrlKey: true }))).toBe("nextTab");
-      expect(displayShortcut(defaultShortcuts.toolSearch)).toBe("Ctrl+K");
-      expect(nativeShortcut(defaultShortcuts.showApp)).toBe("Ctrl+Shift+KeyU");
-      expect(validateShortcut("renameTab", "Ctrl+KeyK", defaultShortcuts)).toContain("Find tools");
-      expect(validateShortcut("renameTab", "Ctrl+KeyC", defaultShortcuts)).toContain("Windows");
-      expect(normalizeShortcuts({ renameTab: "Ctrl+KeyK" }).renameTab).toBeNull();
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    expect(findShortcutAction(defaultShortcuts, event("KeyK", { ctrlKey: true }))).toBe("toolSearch");
+    expect(findShortcutAction(defaultShortcuts, event("Tab", { ctrlKey: true }))).toBe("nextTab");
+    expect(displayShortcut(defaultShortcuts.toolSearch)).toBe("Ctrl+K");
+    expect(nativeShortcut(defaultShortcuts.showApp)).toBe("Ctrl+Shift+KeyU");
+    expect(validateShortcut("renameTab", "Ctrl+KeyK", defaultShortcuts)).toContain("Find tools");
+    expect(validateShortcut("renameTab", "Ctrl+KeyC", defaultShortcuts)).toContain("Windows");
+    expect(normalizeShortcuts({ renameTab: "Ctrl+KeyK" }).renameTab).toBeNull();
   });
 
   it("accepts modifier combinations and ignores IME, lone modifiers and ordinary typing", () => {
