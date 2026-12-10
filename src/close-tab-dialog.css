@@ -1,0 +1,43 @@
+.close-tab-dialog {
+  width: min(440px, calc(100% - 32px));
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: var(--shadow-floating);
+}
+
+.close-tab-dialog::backdrop {
+  background: rgb(12 22 34 / 33%);
+}
+
+.close-tab-dialog-content {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-6);
+}
+
+.close-tab-dialog h2 {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+
+.close-tab-dialog p {
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.close-tab-dialog footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-6);
+  border-top: 1px solid var(--line-soft);
+}
+
+.close-tab-dialog footer .ui-button {
+  min-height: var(--control-md);
+  padding-inline: var(--space-3);
+}

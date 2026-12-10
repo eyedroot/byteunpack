@@ -25,6 +25,7 @@ export type Preferences = {
   layout: "horizontal" | "vertical" | "single";
   autoUpdate: boolean;
   restoreWorkspace: boolean;
+  confirmCloseTabs: boolean;
   shortcuts: ShortcutBindings;
 };
 
@@ -39,6 +40,7 @@ export const defaultPreferences: Preferences = {
   layout: "horizontal",
   autoUpdate: true,
   restoreWorkspace: true,
+  confirmCloseTabs: true,
   shortcuts: defaultShortcuts,
 };
 
@@ -118,6 +120,10 @@ export function normalizePreferences(value: unknown): Preferences {
       typeof source.restoreWorkspace === "boolean"
         ? source.restoreWorkspace
         : defaultPreferences.restoreWorkspace,
+    confirmCloseTabs:
+      typeof source.confirmCloseTabs === "boolean"
+        ? source.confirmCloseTabs
+        : defaultPreferences.confirmCloseTabs,
     autoUpdate:
       typeof source.autoUpdate === "boolean"
         ? source.autoUpdate
@@ -672,6 +678,19 @@ export function PreferencesWindow() {
                   checked={preferences.restoreWorkspace}
                   onChange={(event) =>
                     updatePreferences({ restoreWorkspace: event.target.checked })
+                  }
+                />
+              </label>
+              <label className="preferences-row">
+                <span>
+                  <strong>{t("Confirm before closing tabs")}</strong>
+                  <small>{t("Ask before closing a tab with content.")}</small>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={preferences.confirmCloseTabs}
+                  onChange={(event) =>
+                    updatePreferences({ confirmCloseTabs: event.target.checked })
                   }
                 />
               </label>

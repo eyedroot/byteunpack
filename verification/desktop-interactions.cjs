@@ -592,6 +592,107 @@ test("tool-specific drafts, keyboard palette and tab rename survive navigation",
   });
 });
 
+test("Command-W confirms before closing a tab with content and Escape keeps the draft", async () => {
+  await withApp(async ({ page }) => {
+    const input = page.getByRole("textbox", { name: "Input", exact: true });
+    await input.fill('{"keep":true}');
+    await page.getByRole("button", { name: "New tab", exact: true }).click();
+    await input.fill('{"draft":true}');
+
+    const dialog = page.getByRole("alertdialog", { name: "Close tab?" });
+    await page.keyboard.press("Meta+w");
+    await dialog.waitFor();
+    await dialog.getByText("Tab 2", { exact: false }).waitFor();
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).and(page.locator(":focus")).waitFor();
+    await page.keyboard.press("Meta+w");
+    await page.keyboard.press("Meta+t");
+    assert.equal(await dialog.count(), 1);
+    assert.equal(await page.locator(".workspace-tab").count(), 2);
+
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal(await input.innerText(), '{"draft":true}');
+
+    await page.setViewportSize({ width: 780, height: 600 });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.locator('html[data-theme="dark"]').waitFor();
+    await page.keyboard.press("Meta+w");
+    await dialog.getByRole("button", { name: "Close Tab", exact: true }).click();
+    await page.getByRole("tab", { name: "Tab 2", exact: true }).waitFor({ state: "detached" });
+    assert.equal(await input.innerText(), '{"keep":true}');
+  });
+});
+
+test("the tab button and context menu protect drafts from a different tool", async () => {
+  await withApp(async ({ page }) => {
+    const tab = page.getByRole("tab", { name: "Tab 2", exact: true });
+    const input = page.getByRole("textbox", { name: "Input", exact: true });
+    await page.getByRole("button", { name: "New tab", exact: true }).click();
+    await input.fill('{"draft":true}');
+    const sidebar = page.getByRole("complementary", { name: "Tools" });
+    await sidebar.getByRole("button", { name: "CSS", exact: true }).click();
+
+    const dialog = page.getByRole("alertdialog", { name: "Close tab?" });
+    await page.getByRole("button", { name: "Close Tab 2", exact: true }).click();
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await sidebar.getByRole("button", { name: "JSON", exact: true }).click();
+    assert.equal(await input.innerText(), '{"draft":true}');
+
+    await tab.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Close tab", exact: true }).click();
+    await dialog.getByRole("button", { name: "Close Tab", exact: true }).click();
+    await tab.waitFor({ state: "detached" });
+  });
+});
+
+test("closing an unopened restored tab requests confirmation and Cancel preserves its saved input", async () => {
+  const tabs = [
+    { id: "tab-1", name: "Active", toolId: "json", mode: "format" },
+    { id: "tab-2", name: "Saved draft", toolId: "json", mode: "format" },
+  ];
+  const savedInput = '{"savedDraft":true}';
+  await withApp(async ({ page, bridge }) => {
+    const saved = page.getByRole("tab", { name: "Saved draft", exact: true });
+    await page.getByRole("button", { name: "Close Saved draft", exact: true }).click();
+    assert.ok(!bridge.calls.some(({ command, args }) => command === "workspace_load_tab" && args.id === "tab-2"));
+    const dialog = page.getByRole("alertdialog", { name: "Close tab?" });
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await saved.click();
+    await page.getByRole("textbox", { name: "Input", exact: true }).filter({ hasText: savedInput }).waitFor();
+  }, {
+    restoreWorkspace: true,
+    workspaceLayout: {
+      tabs, groups: [{ id: "group-1", tabIds: ["tab-1", "tab-2"], activeId: "tab-1" }],
+      activeGroupId: "group-1", activeId: "tab-1", splitDirection: null, nextNumber: 3,
+    },
+    workspaceTabs: tabs.map((tab) => ({
+      ...tab, input: tab.id === "tab-2" ? savedInput : "", secondary: "", parameters: {},
+    })),
+  });
+});
+
+test("tab close confirmation can be disabled in General settings", async () => {
+  await withApp(async ({ page, context, url }) => {
+    const settings = await context.newPage();
+    const general = settings.getByRole("button", { name: "General", exact: true });
+    const option = settings.getByRole("checkbox", { name: /Confirm before closing tabs/ });
+    await settings.goto(url + "/#settings");
+    await general.click();
+    assert.equal(await option.isChecked(), true);
+    await option.uncheck();
+    await settings.reload();
+    await general.click();
+    assert.equal(await option.isChecked(), false);
+
+    await page.bringToFront();
+    await page.getByRole("button", { name: "New tab", exact: true }).click();
+    await page.getByRole("textbox", { name: "Input", exact: true }).fill('{"draft":true}');
+    await page.keyboard.press("Meta+w");
+    await page.getByRole("tab", { name: "Tab 2", exact: true }).waitFor({ state: "detached" });
+    assert.equal(await page.getByRole("alertdialog").count(), 0);
+  });
+});
+
 test("group drag, shared split, move, close and divider", async () => {
   await withApp(async ({ page }) => {
     const groups = page.locator("section[data-workspace-group]");
@@ -643,6 +744,8 @@ test("group drag, shared split, move, close and divider", async () => {
       /shared/,
     );
     await page.keyboard.press("Meta+w");
+    await page.getByRole("alertdialog", { name: "Close tab?" })
+      .getByRole("button", { name: "Close Tab", exact: true }).click();
     await page.keyboard.press("Meta+w");
     await group(1).waitFor({ state: "detached" });
     assert.match(

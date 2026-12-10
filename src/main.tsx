@@ -9,6 +9,7 @@ import React, {
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { UpdateDialog } from "./update-dialog";
+import { CloseTabDialog } from "./close-tab-dialog";
 import { LocaleProvider, useI18n } from "./i18n";
 import { readText } from "@tauri-apps/plugin-clipboard-manager";
 import { findNext, findPrevious, openSearchPanel } from "@codemirror/search";
@@ -118,6 +119,7 @@ function App() {
   const comparisonVisible = selectedId === comparisonToolId;
   const sourceTabs = tabs.filter((tab) => tab.toolId !== comparisonToolId);
   const [comparisonLayout, setComparisonLayout] = useState<"horizontal" | "vertical">("horizontal");
+  const [pendingClose, setPendingClose] = useState<{ id: string; groupId: string; name: string } | null>(null);
   const [dropTarget, setDropTarget] = useState<{
     groupId?: string;
     sourceGroupId?: string;
@@ -356,13 +358,41 @@ function App() {
   );
 
   const closeWorkspaceTab = useCallback(
-    (id: string) => {
-      if (groups.length === 1 && tabs.length === 1) return;
-      if (activeId === id) resetWorkspaceView();
-      cancelRust(id);
-      closeTab(id);
+    (id: string, groupId: string) => {
+      const tab = currentTabs.current.find((item) => item.id === id);
+      const group = currentGroups.current.find((item) => item.id === groupId);
+      if (!tab || !group?.tabIds.includes(id)) return;
+      if (currentGroups.current.length === 1 && group.tabIds.length === 1) return;
+      const shared = currentGroups.current.some((item) => item.id !== groupId && item.tabIds.includes(id));
+      if (!shared) {
+        cancelPhp(id);
+        cancelRust(id);
+        nextRunRequest(id);
+        invalidateInputRequest(id);
+      }
+      if (activeId === id && activeGroupId === groupId) resetWorkspaceView();
+      closeTab(id, groupId);
     },
-    [activeId, cancelRust, closeTab, resetWorkspaceView, tabs.length, groups.length],
+    [activeId, activeGroupId, cancelPhp, cancelRust, closeTab, invalidateInputRequest, nextRunRequest, resetWorkspaceView],
+  );
+
+  const requestCloseTab = useCallback(
+    (id: string, groupId: string) => {
+      if (pendingClose) return;
+      const tab = currentTabs.current.find((item) => item.id === id);
+      const group = currentGroups.current.find((item) => item.id === groupId);
+      if (!tab || !group?.tabIds.includes(id)) return;
+      if (currentGroups.current.length === 1 && group.tabIds.length === 1) return;
+      const shared = currentGroups.current.some((item) => item.id !== groupId && item.tabIds.includes(id));
+      const hasContent = tab.unloaded || Boolean(tab.input || tab.secondary || tab.output) ||
+        Object.values(tab.drafts ?? {}).some((draft) => Boolean(draft.input || draft.secondary || draft.output));
+      if (preferences.confirmCloseTabs && !shared && tab.toolId !== comparisonToolId && hasContent) {
+        setPendingClose({ id, groupId, name: tab.name });
+      } else {
+        closeWorkspaceTab(id, groupId);
+      }
+    },
+    [closeWorkspaceTab, pendingClose, preferences.confirmCloseTabs],
   );
 
   const showComparison = useCallback(() => {
@@ -508,7 +538,7 @@ function App() {
     newTab: newWorkspaceTab,
     closeTab:
       tabs.length > 1 || groups.length > 1
-        ? () => closeWorkspaceTab(activeId)
+        ? () => requestCloseTab(activeId, activeGroupId)
         : undefined,
     nextTab:
       groups.find((group) => group.id === activeGroupId)!.tabIds.length > 1
@@ -571,7 +601,16 @@ function App() {
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.isComposing || updateOpen) return;
+      if (event.isComposing) return;
+      if (pendingClose) {
+        const id = findShortcutAction(preferences.shortcuts, event);
+        if (id) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        return;
+      }
+      if (updateOpen) return;
       if (event.key === "Escape") {
         if (recentTabsOpen) return;
         setPalette(false);
@@ -601,7 +640,7 @@ function App() {
     // Take app shortcuts before the focused editor processes the key.
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [actions, preferences.shortcuts, recentTabsOpen, updateOpen]);
+  }, [actions, pendingClose, preferences.shortcuts, recentTabsOpen, updateOpen]);
 
   function readInputFile(file: File, targetId: string, groupId: string) {
     const target = currentTabs.current.find((tab) => tab.id === targetId);
@@ -921,8 +960,7 @@ function App() {
                     selectTab(id, group.id);
                   }}
                   onClose={(id) => {
-                    cancelRust(id);
-                    closeTab(id, group.id);
+                    requestCloseTab(id, group.id);
                   }}
                   onReorder={reorderTab}
                   onMove={moveGroupTab}
@@ -976,7 +1014,7 @@ function App() {
                         activeId={String(comparisonTab.parameters.comparisonActiveId ?? sourceTabs[sourceTabs.length - 1].id)}
                         theme={theme}
                         layout={comparisonLayout}
-                        onExit={() => closeTab(comparisonTab.id, group.id)}
+                        onExit={() => requestCloseTab(comparisonTab.id, group.id)}
                         onLayoutChange={setComparisonLayout}
                         swapButtonRef={group.id === activeGroupId ? swapButton : undefined}
                         diffButtonRef={group.id === activeGroupId ? diffButton : undefined}
@@ -1037,7 +1075,17 @@ function App() {
           <Button variant="outlined" onClick={dismissFileError}>{t("Dismiss")}</Button>
         </div>
       )}
-      {update && updateOpen && <UpdateDialog update={update} beforeInstall={flushWorkspace} onClose={() => setUpdateOpen(false)} />}
+      {pendingClose && (
+        <CloseTabDialog
+          name={pendingClose.name}
+          onCancel={() => setPendingClose(null)}
+          onConfirm={() => {
+            closeWorkspaceTab(pendingClose.id, pendingClose.groupId);
+            setPendingClose(null);
+          }}
+        />
+      )}
+      {update && updateOpen && !pendingClose && <UpdateDialog update={update} beforeInstall={flushWorkspace} onClose={() => setUpdateOpen(false)} />}
       {recentTabsOpen && (
         <RecentTabs
           entries={recentTabs}
