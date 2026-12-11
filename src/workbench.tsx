@@ -10,6 +10,7 @@ import { DiffReview } from "./diff-review";
 import { diffLineDecorations, parseDiffLines } from "./inline-diff";
 import { WorkspaceEditor } from "./workspace-editor";
 import { ToolIcon } from "./tool-icon";
+import { InspectionSummary } from "./inspection-summary";
 import { ColorPreview } from "./color-preview";
 import { editorSearchKeys, useEditorLocalization } from "./editor-search";
 import { editorLanguage } from "./editor-language";
@@ -548,6 +549,9 @@ export function Workbench({ tab, groupId, context }: WorkbenchProps) {
               )}
             </div>
           </div>
+          {hasOutput && (
+            <InspectionSummary key={tab.id} toolId={selectedId} output={output} modified={modified} />
+          )}
           {selected.id === "color" && hasOutput && <ColorPreview output={output} />}
           <div className="editor" dir="ltr">
             {selected.id === "diff" ? (

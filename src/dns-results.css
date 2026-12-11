@@ -1,0 +1,15 @@
+.dns-results { padding: var(--space-3); }
+.dns-summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); color: var(--muted); font-size: var(--text-xs); }
+.dns-summary bdi { color: var(--text); font-weight: 650; }
+.dns-added { color: var(--success); }
+.dns-removed { color: var(--error); }
+.dns-unchanged { color: var(--muted); }
+.dns-records { list-style: none; padding: 0; margin: var(--space-2) 0 0; border: 1px solid var(--line-soft); border-radius: var(--radius-md); overflow: hidden; }
+.dns-records li { display: flex; align-items: baseline; gap: var(--space-3); padding: var(--space-2) var(--space-3); }
+.dns-records li + li { border-top: 1px solid var(--line-soft); }
+.dns-records li > span, .dns-records small { flex: none; font-size: var(--text-xs); }
+.dns-records code { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--text-sm) / var(--leading-code) var(--font-mono); unicode-bidi: isolate; }
+.dns-records small { color: var(--muted); }
+.dns-removed-row { background: color-mix(in srgb, var(--error) 6%, transparent); }
+.dns-empty { margin: var(--space-3) 0 0; color: var(--muted); }
+.network-results pre.dns-fallback { margin: 0; padding: var(--space-3); }

@@ -26,7 +26,8 @@ import {
   Star,
   Sun,
 } from "lucide-react";
-import { suggestedTools, tools, type Tool } from "./tools";
+import { networkToolIds, suggestedTools, tools, type Tool } from "./tools";
+import { NetworkWorkbench } from "./network-workbench";
 import {
   defaultPreferences,
   initializeWindowTheme,
@@ -241,6 +242,7 @@ function App() {
   const activePalette = paletteForTheme(preferences, theme);
   const { update, updateOpen, setUpdateOpen, replaceOffer } = useUpdateOffer(preferences.autoUpdate);
   const { autoRun, layout } = preferences;
+  const networkRunButton = useRef<HTMLButtonElement>(null);
   const filePicker = useRef<HTMLInputElement>(null);
   const renameButton = useRef<HTMLButtonElement>(null);
   const swapButton = useRef<HTMLButtonElement>(null);
@@ -440,6 +442,10 @@ function App() {
   const runManually = useCallback(
     async (id: string, groupId: string, installRunner = false) => {
       const tab = currentTabs.current.find((item) => item.id === id);
+      if (tab && networkToolIds.has(tab.toolId)) {
+        networkRunButton.current?.click();
+        return;
+      }
       const succeeded = await runSplitTab(id, installRunner, () => revealPane(id, groupId, "input"));
       if (succeeded && tab?.toolId !== "diff")
         revealPane(id, groupId, "output");
@@ -556,7 +562,7 @@ function App() {
     runTool: !comparisonVisible
       ? () => void runManually(activeId, activeGroupId)
       : undefined,
-    pasteInput: !comparisonVisible && !activeTab.unloaded
+    pasteInput: !comparisonVisible && !activeTab.unloaded && selectedId !== "speed-test"
       ? () => void pasteTab(activeId, activeGroupId)
       : undefined,
     copyOutput:
@@ -565,7 +571,7 @@ function App() {
         : undefined,
     saveOutput:
       !comparisonVisible && hasActiveOutput ? () => void save() : undefined,
-    openFile: !comparisonVisible && !activeTab.unloaded
+    openFile: !comparisonVisible && !activeTab.unloaded && !networkToolIds.has(selectedId)
       ? () => filePicker.current?.click()
       : undefined,
     singlePane: () => changeLayout("single"),
@@ -933,7 +939,7 @@ function App() {
                 <AutoRunTab
                   tab={tab}
                   enabled={
-                    autoRun && tab.toolId !== comparisonToolId
+                    autoRun && tab.toolId !== comparisonToolId && !networkToolIds.has(tab.toolId)
                   }
                   run={runSplitTab}
                 />
@@ -1044,6 +1050,15 @@ function App() {
                       <p role="status">{persistenceError || t("Loading saved tab…")}</p>
                       {persistenceError && <Button variant="outlined" onClick={() => void loadTab(tab.id).catch(() => {})}>{t("Retry")}</Button>}
                     </div>
+                  ) : networkToolIds.has(tab.toolId) ? (
+                    <NetworkWorkbench
+                      key={tab.id + "/" + tab.toolId}
+                      tab={tab}
+                      onEdit={(patch) => editTab(tab.id, patch)}
+                      onResult={(patch) => patchTab(tab.id, patch)}
+                      runHint={hint("runTool")}
+                      runButtonRef={group.id === activeGroupId ? networkRunButton : undefined}
+                    />
                   ) : (
                     <Workbench
                       tab={tab}

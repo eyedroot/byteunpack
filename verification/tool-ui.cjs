@@ -213,7 +213,7 @@ async function runCase(page, bridge, entry, tool) {
 }
 
 async function main() {
-  const tools = (await catalog()).filter(({ group }) => group !== "Run Code");
+  const tools = (await catalog()).filter(({ group }) => group !== "Run Code" && group !== "Network");
   for (const tool of tools)
     for (const mode of tool.modes) {
       assert.ok(

@@ -114,6 +114,20 @@ async function withApp(test, {
     await context.exposeBinding(
       "desktopInvoke",
       async ({ page }, command, args = {}) => {
+        async function sendProgress(run) {
+          const callbackId = Number(args.onProgress.replace("__CHANNEL__:", ""));
+          let index = 0;
+          const send = (payload) => page.evaluate((detail) => {
+            window.dispatchEvent(new CustomEvent("fixture-channel", { detail }));
+          }, { callbackId, ...payload });
+          try {
+            return await run(args, (progress) =>
+              send({ message: progress, index: index++ })
+            );
+          } finally {
+            await send({ end: true, index });
+          }
+        }
         bridge.calls.push({ command, args });
         switch (command) {
           case "run_tool":
@@ -122,6 +136,12 @@ async function withApp(test, {
             return;
           case "take_workspace_files":
             return bridge.workspaceFiles.splice(0, 4);
+          case "network_run":
+            if (!bridge.networkRun) throw new Error("Network fixture is not configured");
+            if (!args.onProgress) return bridge.networkRun(args);
+            return sendProgress(bridge.networkRun);
+          case "network_cancel":
+            return bridge.networkCancel?.(args);
           case "node_runner_status":
             return bridge.nodeRunnerStatus?.() ?? { version: "26.14.0", installVersion: "26.14.0" };
           case "node_runner_run":
@@ -225,20 +245,8 @@ async function withApp(test, {
           case "open_releases":
           case "show_main_window":
             return;
-          case "download_update": {
-            const callbackId = Number(args.onProgress.replace("__CHANNEL__:", ""));
-            let index = 0;
-            const send = (payload) => page.evaluate((detail) => {
-              window.dispatchEvent(new CustomEvent("fixture-channel", { detail }));
-            }, { callbackId, ...payload });
-            try {
-              return await bridge.downloadUpdate(args, (progress) =>
-                send({ message: progress, index: index++ })
-              );
-            } finally {
-              await send({ end: true, index });
-            }
-          }
+          case "download_update":
+            return sendProgress(bridge.downloadUpdate);
           case "cancel_update":
             return bridge.cancelUpdate?.(args);
           case "install_update":
@@ -292,7 +300,7 @@ async function withApp(test, {
             listeners.set(args.handler, args.event);
           if (cmd === "plugin:event|unlisten") listeners.delete(args.eventId);
           try {
-            const result = await window.desktopInvoke(cmd, cmd === "download_update" ? {
+            const result = await window.desktopInvoke(cmd, args.onProgress ? {
               ...args,
               onProgress: args.onProgress.toJSON(),
             } : args);

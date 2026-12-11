@@ -49,13 +49,17 @@ import {
   FileTerminal,
   SquareTerminal,
   Cpu,
+  Activity,
+  Globe,
+  Route,
+  Gauge,
   type LucideIcon,
 } from "lucide-react";
 
 import { phpRunnerVersionLabel, phpRunnerVersions } from "./php-runner/versions";
 
 type Group =
-  "Format" | "Run Code" | "Convert" | "Encode & decode" | "Inspect" | "Generate" | "Code";
+  "Format" | "Run Code" | "Convert" | "Network" | "Encode & decode" | "Inspect" | "Generate" | "Code";
 type Mode = { value: string; label: string };
 
 export type Tool = {
@@ -336,6 +340,40 @@ export const tools: Tool[] = [
     "Convert",
     ArrowUpFromLine,
     '{"name":"ByteUnpack"}',
+  ),
+
+  tool(
+    "dns-lookup",
+    "DNS Lookup",
+    "Look up DNS records",
+    "Network",
+    Globe,
+    "example.com",
+    ["A", "AAAA", "MX", "TXT", "NS", "CNAME", "SOA", "CAA", "SRV", "PTR"].map((record) => mode(record, record)),
+  ),
+  tool(
+    "ping",
+    "Ping",
+    "Check latency and packet loss",
+    "Network",
+    Activity,
+    "example.com",
+  ),
+  tool(
+    "traceroute",
+    "Traceroute",
+    "Trace the route to a host",
+    "Network",
+    Route,
+    "example.com",
+  ),
+  tool(
+    "speed-test",
+    "Internet Speed",
+    "Measure internet connection quality",
+    "Network",
+    Gauge,
+    "",
   ),
 
   tool(
@@ -656,6 +694,10 @@ export const tools: Tool[] = [
     ],
   ),
 ];
+
+export const networkToolIds = new Set(
+  tools.filter((entry) => entry.group === "Network").map((entry) => entry.id),
+);
 
 export function suggestedTools(input: string): string[] {
   const value = input.trim();

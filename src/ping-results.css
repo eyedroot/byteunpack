@@ -1,0 +1,73 @@
+.ping-history {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.ping-run {
+  flex: none;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  overflow: hidden;
+}
+.ping-run-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-3);
+  cursor: pointer;
+  list-style: none;
+}
+.ping-run-summary::-webkit-details-marker { display: none; }
+.ping-run-summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.ping-status {
+  flex: none;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+  color: var(--success);
+  font-size: var(--text-xs);
+  font-weight: 650;
+}
+.ping-status--stopped { color: var(--muted); background: var(--panel-alt); }
+.ping-status--error { color: var(--error); background: color-mix(in srgb, var(--error) 14%, transparent); }
+.ping-host { flex: 1; min-width: 0; font-weight: 650; overflow-wrap: anywhere; }
+.ping-host small, .ping-summary-stat small { display: block; color: var(--muted); font-size: var(--text-xs); font-weight: 400; }
+.ping-summary-stat { min-width: 68px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ping-chevron { color: var(--muted); }
+.ping-run[open] .ping-chevron { transform: rotate(180deg); }
+.ping-run-body { border-top: 1px solid var(--line-soft); }
+.ping-metrics { display: flex; gap: var(--space-4); flex-wrap: wrap; padding: var(--space-2) var(--space-3); font-size: var(--text-xs); color: var(--muted); }
+.ping-delta-slow, .ping-timeout { color: var(--error); }
+.ping-delta-fast, .ping-latency { color: var(--success); }
+.ping-replies { display: block; overflow-x: auto; }
+.ping-reply {
+  display: grid;
+  min-width: 520px;
+  grid-template-columns: minmax(82px, 1fr) 58px minmax(120px, 2fr) 45px minmax(145px, 1.5fr);
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--line-soft);
+  font: var(--text-sm) / var(--leading-ui) var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.ping-reply-header { color: var(--muted); font-family: var(--font-ui); }
+.ping-address { overflow-wrap: anywhere; }
+.ping-latency { display: flex; align-items: center; gap: var(--space-2); }
+.ping-bar { display: inline-block; flex: none; height: 6px; border-radius: var(--radius-pill); background: var(--success); }
+.ping-empty { padding: var(--space-3); margin: 0; color: var(--muted); }
+.network-results pre.ping-raw { padding: var(--space-3); margin: 0; border-top: 1px solid var(--line-soft); }
+@media (max-width: 700px) {
+  .ping-run-summary { flex-wrap: wrap; gap: var(--space-2); }
+  .ping-host { min-width: 120px; }
+  .ping-summary-stat { min-width: 62px; }
+  .ping-reply { min-width: 535px; }
+}

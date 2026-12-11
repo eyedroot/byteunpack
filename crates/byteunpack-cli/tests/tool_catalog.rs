@@ -401,8 +401,13 @@ fn every_native_tool_runs_through_the_cli() {
             let rest = call.trim_start().strip_prefix('"')?;
             rest.split_once('"').map(|(id, _)| id)
         })
-        // Desktop code runners have dedicated UI tests.
-        .filter(|id| !matches!(*id, "php-runner" | "rust-runner" | "node-runner"))
+        // Desktop runners and network diagnostics have dedicated UI tests.
+        .filter(|id| {
+            !matches!(
+                *id,
+                "php-runner" | "rust-runner" | "node-runner" | "dns-lookup" | "ping" | "traceroute" | "speed-test"
+            )
+        })
         .collect();
     let tested: BTreeSet<&str> = cases.iter().map(|case| case.id).collect();
     assert_eq!(native.len(), 47);

@@ -2106,3 +2106,208 @@ test("the sidebar links to GitHub alongside the version at the minimum width", a
     assert.equal(page.url(), `${url}/`);
   });
 });
+
+test("DNS is manual, repeats serially, and stops without losing results", async () => {
+  await withApp(async ({ page, bridge }) => {
+    await page.clock.install();
+    const requests = () => bridge.calls.filter(({ command }) => command === "network_run");
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    await button("DNS Lookup").click();
+    await page.getByRole("checkbox", { name: "Auto run" }).check();
+    await page.getByRole("textbox", { name: "Domain or IP address" }).fill("example.com");
+    await page.clock.fastForward(1000);
+    assert.equal(requests().length, 0);
+    assert.ok(!bridge.calls.some(({ command, args }) => command === "run_tool" && args.tool === "dns-lookup"));
+    bridge.networkRun = async () => ({ output: "192.0.2.1", elapsedMs: 12 });
+    await page.keyboard.press("Meta+Enter");
+    const results = page.getByRole("region", { name: "Results" });
+    await results.getByText(/192\.0\.2\.1/).waitFor();
+    const first = requests()[0].args;
+    assert.equal(first.host, "example.com");
+    assert.equal(first.record, "A");
+    assert.equal(first.short, true);
+    await page.clock.fastForward(60000);
+    assert.equal(requests().length, 1);
+    await button("Clear").click();
+    await page.getByLabel("Short answers").uncheck();
+    await page.getByLabel("Record type").selectOption("MX");
+    await page.getByLabel("Repeat").selectOption("5");
+    let finish;
+    bridge.networkRun = () => new Promise((resolve) => { finish = resolve; });
+    await page.locator(".run-button").click();
+    await button("Stop").waitFor();
+    await page.clock.fastForward(10000);
+    assert.equal(requests().length, 2);
+    assert.equal(requests()[1].args.record, "MX");
+    assert.equal(requests()[1].args.short, false);
+    finish({ output: "mail-one", elapsedMs: 10000 });
+    await results.getByText(/mail-one/).waitFor();
+    bridge.networkRun = async () => ({ output: "mail-two", elapsedMs: 30 });
+    await page.clock.fastForward(5100);
+    await results.getByText(/mail-two/).waitFor();
+    await button("Stop").click();
+    await page.clock.fastForward(15000);
+    assert.equal(requests().length, 3);
+    await button("Copy").click();
+    assert.match(bridge.clipboard, /mail-two[\s\S]*mail-one/);
+  });
+});
+
+test("network tools cancel on switch and run only the selected diagnostic", async () => {
+  await withApp(async ({ page, bridge }) => {
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    const input = page.getByRole("textbox", { name: "Domain or IP address" });
+    let finish;
+    bridge.networkRun = () => new Promise((resolve) => { finish = resolve; });
+    let canceled;
+    const cancelRequest = new Promise((resolve) => { canceled = resolve; });
+    bridge.networkCancel = ({ requestId }) => {
+      finish({ output: "late reply", elapsedMs: 10 });
+      canceled(requestId);
+    };
+    await button("Ping").click();
+    await input.fill("127.0.0.1");
+    await input.press("Enter");
+    await button("Stop").waitFor();
+    await button("Traceroute").click();
+    const first = bridge.calls.find(({ command }) => command === "network_run");
+    assert.equal(first.args.tool, "ping");
+    assert.equal(await cancelRequest, first.args.requestId);
+    bridge.networkRun = async ({ tool }) => ({
+      output: tool === "traceroute" ? "1 127.0.0.1" : "Download: 10.00 Mbps",
+      elapsedMs: 250,
+    });
+    await input.fill("127.0.0.1");
+    await page.locator(".run-button").click();
+    await page.getByRole("table", { name: "Route hops" }).getByText("127.0.0.1", { exact: true }).waitFor();
+    await button("Internet Speed").click();
+    await page.getByText(/networkQuality/).waitFor();
+    assert.equal(await input.count(), 0);
+    await page.locator(".run-button").click();
+    await page.getByText("10.00 Mbps", { exact: true }).waitFor();
+    await button("Ping").click();
+    assert.equal(await input.inputValue(), "127.0.0.1");
+    assert.equal(await page.getByText(/late reply/).count(), 0);
+    assert.deepEqual(bridge.calls.filter(({ command }) => command === "network_run")
+      .map(({ args }) => args.tool), ["ping", "traceroute", "speed-test"]);
+  });
+});
+
+test("Ping displays replies before completion and keeps them after Stop", async () => {
+  await withApp(async ({ page, bridge }) => {
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    await button("Ping").click();
+    await page.getByLabel("Domain or IP address").fill("127.0.0.1");
+    let complete;
+    const pending = new Promise((resolve) => { complete = resolve; });
+    bridge.networkRun = async (_, progress) => {
+      await progress("icmp_seq=0");
+      await pending;
+      await progress("icmp_seq=0\nicmp_seq=1");
+      return { output: "late summary", elapsedMs: 900 };
+    };
+    bridge.networkCancel = () => complete();
+    await page.locator(".run-button").click();
+    await button("Raw").click();
+    const results = page.getByRole("region", { name: "Results" }).locator("pre");
+    await results.filter({ hasText: "icmp_seq=0" }).waitFor();
+    await button("Stop").click();
+    await button("Copy").click();
+    assert.equal(bridge.clipboard, "icmp_seq=0");
+    assert.equal(await results.innerText(), "icmp_seq=0");
+  });
+});
+
+test("Ping compares completed runs by host and clears saved history", async () => {
+  await withApp(async ({ page, bridge }) => {
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    await button("Ping").click();
+    await page.getByLabel("Domain or IP address").fill("example.com");
+    for (const ms of [10, 25]) {
+      const output = `64 bytes from 192.0.2.1: icmp_seq=0 ttl=55 time=${ms} ms\nRequest timeout for icmp_seq 1\n50.0% packet loss`;
+      bridge.networkRun = async () => ({ output, elapsedMs: 2000 });
+      await page.locator(".run-button").click();
+      await page.locator(".ping-run").first().getByText("Completed").waitFor();
+      await page.locator(".ping-replies:visible").first().getByText(ms.toFixed(3) + " ms").waitFor();
+    }
+    assert.equal(await page.locator(".ping-run").count(), 2);
+    await page.getByText("+15.000 ms").waitFor();
+    await page.getByText("Timeout", { exact: true }).first().waitFor();
+    await button("JSON").click();
+    await button("Ping").click();
+    assert.equal(await page.locator(".ping-run").count(), 2);
+    await button("Clear").click();
+    await page.getByText("No results yet").waitFor();
+  });
+});
+
+test("Network compares matching results, restores history, and keeps raw data available", async () => {
+  await withApp(async ({ page, bridge }) => {
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    const run = async (output) => {
+      bridge.networkRun = async () => ({ output, elapsedMs: 152 });
+      const count = await page.locator(".network-history details").count();
+      await page.locator(".run-button").click();
+      await page.locator(".network-history details").nth(count).waitFor();
+    };
+    const host = page.getByLabel("Domain or IP address");
+    await button("DNS Lookup").click();
+    await host.fill("example.com");
+    await run("192.0.2.1\n192.0.2.2");
+    await host.fill("other.example");
+    await run("192.0.2.4");
+    await host.fill("example.com");
+    await run("192.0.2.2\n192.0.2.3");
+    const newest = page.locator(".network-history details").first();
+    await newest.getByText("Added", { exact: true }).waitFor();
+    await newest.getByText("Removed", { exact: true }).waitFor();
+    assert.ok(!(await newest.innerText()).includes("192.0.2.4"));
+    await button("Raw").click();
+    assert.match(await page.locator(".network-results pre").innerText(), /192\.0\.2\.3[\s\S]*192\.0\.2\.4/);
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("fixture-event", {
+      detail: { event: "workspace-flush-request", payload: 81 },
+    })));
+    await page.waitForFunction(() => window.__lastWorkspaceFlush === 81);
+    await page.reload();
+    await newest.getByText("Removed", { exact: true }).waitFor();
+    assert.equal(bridge.calls.filter(({ command }) => command === "network_run").length, 3);
+    await button("Clear").click();
+    await page.getByText("No results yet").waitFor();
+    await button("Traceroute").click();
+    await host.fill("example.com");
+    await run("1 192.0.2.1 3 ms\n2 *");
+    await run("1 192.0.2.1 5 ms\n2 192.0.2.2 10 ms");
+    await newest.getByText("+2.000 ms").waitFor();
+    await newest.getByText(/Previously/).waitFor();
+    await button("Internet Speed").click();
+    await run("Download: 12.00 Mbps\nIdle latency: 7.00 ms");
+    await run("Download: 22.00 Mbps\nIdle latency: 5.00 ms");
+    await newest.getByText("+10.00 Mbps", { exact: true }).waitFor();
+    await newest.getByText("-2.00 ms", { exact: true }).waitFor();
+    assert.equal(await newest.getByRole("listitem").count(), 4);
+  }, { restoreWorkspace: true });
+});
+
+test("Hash checks, string counts and cron times supplement the original output", async () => {
+  await withApp(async ({ page }) => {
+    const run = async (tool, value) => {
+      await page.getByRole("button", { name: tool, exact: true }).click();
+      await page.getByRole("textbox", { name: "Input", exact: true }).fill(value);
+      await page.locator(".run-button").click();
+      await page.locator(".inspection-summary").waitFor();
+    };
+    await run("Hash", "abc");
+    const digest = page.getByLabel("Compare expected digest");
+    await digest.fill(" abcd ");
+    await page.getByText("Digests do not match").waitFor();
+    await digest.fill(" BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD ");
+    await page.getByText("Digests match").waitFor();
+    await page.getByRole("textbox", { name: "Input", exact: true }).fill("changed");
+    await page.getByText("Run to compare").waitFor();
+    await run("String inspector", "한글");
+    assert.deepEqual(await page.locator(".inspection-metrics dd").allTextContents(), ["2","6","1","1"]);
+    await run("Cron parser", "0 9 * * 1-5");
+    assert.equal(await page.locator(".inspection-cron time").count(), 6);
+    await page.locator(".output-pane .cm-content").filter({ hasText: "upcoming" }).waitFor();
+  });
+});

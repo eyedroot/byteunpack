@@ -21,6 +21,7 @@
 .tool-identity--encodedecode {
   color: #8662a0;
 }
+.tool-identity--network,
 .tool-identity--inspect {
   color: #366f9c;
 }
@@ -39,6 +40,7 @@
 :root[data-theme="dark"] .tool-identity--encodedecode {
   color: #d0ace8;
 }
+:root[data-theme="dark"] .tool-identity--network,
 :root[data-theme="dark"] .tool-identity--inspect {
   color: #97c5e9;
 }

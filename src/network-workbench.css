@@ -1,0 +1,139 @@
+.network-workbench {
+  min-width: 0;
+  min-height: 0;
+}
+
+.network-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.network-controls label {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.network-controls input,
+.network-controls select {
+  min-height: var(--control-md);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.network-host {
+  flex: 1 1 240px;
+}
+
+.network-controls .network-short {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-md);
+  gap: var(--space-2);
+}
+
+.network-short input {
+  min-height: auto;
+}
+
+.network-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.network-results {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin: var(--space-3);
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
+  background: var(--editor);
+}
+
+.network-results-heading,
+.network-results-actions {
+  display: flex;
+  align-items: center;
+}
+
+.network-results-heading {
+  flex: none;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--surface);
+}
+
+.network-results-actions {
+  gap: var(--space-1);
+}
+
+.network-results pre {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: var(--space-3);
+  overflow: auto;
+  color: var(--text);
+  font: var(--text-sm) / var(--leading-code) var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.network-copy-error {
+  margin: var(--space-2) var(--space-3);
+  color: var(--error);
+}
+
+.network-duration {
+  margin-inline-end: auto;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.network-results-heading {
+  flex-wrap: wrap;
+}
+
+.network-record {
+  margin-inline-start: var(--space-2);
+  color: var(--code-key);
+  font-size: var(--text-xs);
+}
+
+.network-history .ping-host {
+  min-width: 120px;
+}
+
+.network-history .ping-summary-stat {
+  white-space: normal;
+}
+
+.network-workbench .run-actions {
+  flex-shrink: 1;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.network-controls label,
+.network-host input {
+  min-width: 0;
+  max-width: 100%;
+}

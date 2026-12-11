@@ -3,6 +3,7 @@ mod file_associations;
 mod fonts;
 mod input_monitoring_settings;
 mod native_language;
+mod network;
 mod node_runner;
 #[cfg(target_os = "macos")]
 mod quick_copy;
@@ -48,6 +49,7 @@ pub fn run() {
     tauri::Builder::default()
         .manage(Mutex::new(ActivationShortcutState::default()))
         .manage(updater::UpdateState::default())
+        .manage(network::NetworkState::default())
         .manage(quick_panel::QuickPanelState::default())
         .manage(rust_runner::RustRunnerState::default())
         .manage(workspace_files::WorkspaceFiles::default())
@@ -154,6 +156,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             run_tool,
+            network::network_run,
+            network::network_cancel,
             native_language::set_native_language,
             node_runner::node_runner_status,
             node_runner::node_runner_run,
