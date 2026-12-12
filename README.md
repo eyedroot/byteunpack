@@ -2,7 +2,7 @@
 
 **English** · [한국어](docs/i18n/README.ko.md) · [日本語](docs/i18n/README.ja.md) · [简体中文](docs/i18n/README.zh-CN.md) · [繁體中文](docs/i18n/README.zh-TW.md) · [Español](docs/i18n/README.es.md) · [Français](docs/i18n/README.fr.md) · [Deutsch](docs/i18n/README.de.md) · [Português (Brasil)](docs/i18n/README.pt-BR.md)
 
-ByteUnpack is an open-source macOS developer toolbox. Format JSON and SQL, decode Base64 and inspect JWTs, or run PHP, Rust, and Node.js snippets locally in the same app.
+ByteUnpack is an open-source macOS developer toolbox. Format JSON and SQL, decode Base64 and inspect JWTs, or run PHP, Rust, and Node.js snippets locally in the same app. Diagnose network issues on macOS or connect an AI agent to ByteUnpack’s local tools through MCP.
 
 ## Download for macOS
 
@@ -18,6 +18,8 @@ Requires macOS 14 or later. Extract `ByteUnpack.app` from the ZIP, move it to Ap
 | Inspection and comparison | JWT header and claims, Unix timestamps, unified text diffs |
 | Generation | UUID v4, ULID, and hashes including SHA-256 and Keccak-256 |
 | Run Code | Local PHP, Rust, and Node.js runners with syntax highlighting and runnable samples |
+| [Network](#network-diagnostics) | DNS Lookup, Ping, Traceroute, and Internet Speed with run history |
+| [MCP server](#mcp-server) | Connect Codex, Claude Code, Cursor, Gemini CLI, or another stdio client |
 | Quick Panel | Open a floating editor from the menu bar and detect common clipboard formats |
 
 ## Code runners
@@ -29,6 +31,44 @@ Open **Run Code** in the sidebar to edit and run a sample or paste your own snip
 - **Node Runner** transforms single-file JavaScript, TypeScript, TSX, or JSX snippets and runs them with Node.js 22.13 or newer. If a compatible runtime is missing, **Install & Run** downloads Node.js 26.14.0 into ByteUnpack’s app data and runs the snippet. JSX snippets need an inline JSX factory or `React.createElement` in scope.
 
 ![Rust Runner running its syntax-highlighted sample with Stable Rust and showing Sum: 28 in the output pane](docs/screenshots/byteunpack-rust-runner.jpg)
+
+## Network diagnostics
+
+Choose a tool under **Network** and press **Run** (⌘↵). **History** keeps up to 30 runs per tab. Expand a run to compare it with the previous matching result, or switch to **Raw** to copy the original output.
+
+- **DNS Lookup** — Enter a domain and select a record type. **Short answers** works like `dig +short`. Turn it off to see TTLs and the response status. To follow a DNS change, set **Repeat** to 5, 10, 30, or 60 seconds. Added and removed records are highlighted. Select **Stop** to finish.
+- **Ping** — Watch replies arrive with timestamps, TTLs, and latency bars. Compare average round-trip time and packet loss across runs to the same host.
+- **Traceroute** — Follow each hop to the destination. See where the route changed, which hops timed out, and how latency changed at matching hops.
+- **Internet Speed** — Measure download and upload speeds, idle latency, and responsiveness using Apple’s `networkQuality`. The test transfers data in both directions. Each chart shows up to eight measurements.
+
+The screenshots use sample network data. Select an image to view it at full size.
+
+| DNS record changes | Ping replies and packet loss |
+| --- | --- |
+| [![DNS Lookup highlights an added and a removed A record](docs/screenshots/byteunpack-dns-lookup.png)](docs/screenshots/byteunpack-dns-lookup.png) | [![Ping shows four timed replies and a change in average latency](docs/screenshots/byteunpack-ping.png)](docs/screenshots/byteunpack-ping.png) |
+| **Traceroute hop comparison** | **Internet speed trends** |
+| [![Traceroute shows a changed second hop and an unresponsive third hop](docs/screenshots/byteunpack-traceroute.png)](docs/screenshots/byteunpack-traceroute.png) | [![Internet Speed compares throughput, latency, and responsiveness across four runs](docs/screenshots/byteunpack-speed-test.png)](docs/screenshots/byteunpack-speed-test.png) |
+
+## MCP server
+
+ByteUnpack exposes 47 local transformation tools through the Model Context Protocol (MCP). The server is off by default. Each agent starts its own `--mcp` process over standard input and output, so you can close the desktop window.
+
+1. Move `ByteUnpack.app` to **Applications**. The agent configuration stores the executable’s absolute path.
+2. Open **Settings → MCP Server** and turn on **Enable MCP server**.
+3. Select **Install** next to **Codex**, **Claude Code**, **Cursor**, or **Gemini CLI**. For another stdio client, choose **Copy configuration** and merge the `byteunpack` entry into its MCP settings.
+4. Restart the agent and check that `byteunpack` lists the `run_tool` tool.
+
+![MCP Server settings with example registrations for Codex and Claude Code and install buttons for Cursor and Gemini CLI](docs/screenshots/byteunpack-mcp.png)
+
+Try asking your agent to “Use ByteUnpack to minify `{ "ok" : true }`.” The expected result is `{"ok":true}`. The agent can call `run_tool` with these arguments.
+
+```json
+{"tool":"json","mode":"minify","input":"{ \"ok\" : true }"}
+```
+
+`tool` and `input` are required strings. Use `mode` to select an operation and `secondary` for a second input or a JSON string of tool-specific options. Each request and text result is limited to 1 MiB. Network diagnostics and code runners are available only in the desktop app.
+
+Turn off **Enable MCP server** to block new connections and further calls from connected agents. Choose **Remove** to delete one agent’s registration.
 
 ## Desktop controls
 
@@ -93,18 +133,6 @@ With the default tab bindings, `⌃⇧Tab` and `⌃Tab` also switch to the previ
 ![Tab navigation, editor search, and split layout shortcuts](docs/screenshots/byteunpack-shortcut-layout.jpg)
 
 [Design system](docs/design-system.md)
-
-## MCP server
-
-In **Settings → MCP Server**, enable the server and choose **Install** for Codex, Claude Code, Cursor, or Gemini CLI. Restart the agent to load the new configuration. For other stdio clients, use **Copy configuration**. The registration points to the current ByteUnpack executable, so install the app in its permanent location first.
-
-The agent starts ByteUnpack with `--mcp` over standard input and output. The desktop window can stay closed. The `run_tool` tool accepts `tool`, `input`, and optional `mode` and `secondary` strings. For example, these arguments format JSON locally.
-
-```json
-{"tool":"json","mode":"format","input":"{\"ok\":true}"}
-```
-
-The server exposes the 47 local tools shared with the CLI. Requests and text results are limited to 1 MiB each. Turning off the server blocks new sessions and further calls from connected agents. **Remove** deletes the selected agent’s registration.
 
 ## Run locally
 
