@@ -1,3 +1,4 @@
+import { McpSettings } from "./mcp-settings";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n, defaultLanguage, languageOptions, normalizeLanguage, type LanguagePreference } from "./i18n";
 import { emit, listen } from "@tauri-apps/api/event";
@@ -385,7 +386,7 @@ export function PreferencesWindow() {
   const resolvedTheme = useResolvedTheme(preferences.theme);
   const activePalette = paletteForTheme(preferences, resolvedTheme);
   const [activePanel, setActivePanel] = useState<
-    "appearance" | "behavior" | "associations" | "shortcuts"
+    "appearance" | "behavior" | "associations" | "shortcuts" | "mcp"
   >("appearance");
   const [checking, setChecking] = useState(false);
   const [update, setUpdate] = useState<UpdateResult | null>(null);
@@ -490,6 +491,10 @@ export function PreferencesWindow() {
               {t("File Associations")}
             </button>
           )}
+          <button type="button" aria-current={activePanel === "mcp" ? "page" : undefined}
+            onClick={() => setActivePanel("mcp")}>
+            {t("MCP Server")}
+          </button>
           <button
             type="button"
             aria-current={activePanel === "shortcuts" ? "page" : undefined}
@@ -740,6 +745,8 @@ export function PreferencesWindow() {
             </section>
           ) : activePanel === "associations" ? (
             <FileAssociationSettings />
+          ) : activePanel === "mcp" ? (
+            <McpSettings />
           ) : (
             <ShortcutSettings
               shortcuts={preferences.shortcuts}

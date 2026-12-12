@@ -558,7 +558,7 @@ dependencies = [
 
 [[package]]
 name = "byteunpack-core"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "ammonia",
  "base64 0.22.1",
@@ -603,12 +603,13 @@ dependencies = [
 
 [[package]]
 name = "byteunpack-desktop"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "base64 0.22.1",
  "block2",
  "byteunpack-core",
  "core-foundation 0.10.1",
+ "dirs",
  "flate2",
  "libc",
  "objc2",
@@ -633,6 +634,7 @@ dependencies = [
  "tauri-plugin-window-state",
  "tempfile",
  "tokio",
+ "toml_edit",
 ]
 
 [[package]]
@@ -6421,6 +6423,7 @@ dependencies = [
  "indexmap 2.14.2",
  "toml_datetime",
  "toml_parser",
+ "toml_writer",
  "winnow 1.0.5",
 ]
 

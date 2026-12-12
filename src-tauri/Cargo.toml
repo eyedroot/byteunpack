@@ -1,6 +1,6 @@
 [package]
 name = "byteunpack-desktop"
-version = "0.1.11"
+version = "0.1.12"
 edition = "2021"
 
 [lib]
@@ -11,6 +11,8 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+dirs = "7"
+toml_edit = "0.25"
 base64 = "0.22"
 byteunpack-core = { path = "../crates/byteunpack-core" }
 flate2 = "1.1.11"

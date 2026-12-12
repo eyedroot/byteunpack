@@ -1,0 +1,47 @@
+.mcp-settings > p,
+.mcp-manual p {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.mcp-settings > .preferences-row:only-of-type {
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
+}
+
+.mcp-clients > .preferences-row {
+  border-inline: 0;
+  border-bottom: 0;
+  padding-block: var(--space-2);
+}
+
+.mcp-clients > .preferences-row:first-child {
+  border-top: 0;
+}
+
+.mcp-settings h3 {
+  margin: var(--space-6) 0 var(--space-2);
+  font-size: var(--text-lg);
+}
+.mcp-clients {
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.mcp-path {
+  overflow-wrap: anywhere;
+  unicode-bidi: isolate;
+}
+.mcp-error {
+  color: var(--error) !important;
+  overflow-wrap: anywhere;
+}
+.mcp-manual pre {
+  padding: var(--space-3);
+  overflow: auto;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
+  background: var(--editor);
+  font: var(--text-sm) / var(--leading-code) var(--font-mono);
+  user-select: text;
+  -webkit-user-select: text;
+}

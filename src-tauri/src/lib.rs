@@ -2,6 +2,9 @@ mod drag;
 mod file_associations;
 mod fonts;
 mod input_monitoring_settings;
+mod mcp;
+mod mcp_clients;
+mod mcp_server;
 mod native_language;
 mod network;
 mod node_runner;
@@ -46,6 +49,15 @@ use tool_commands::{run_tool, save_output};
 use window::{open_settings, show_main, show_main_window};
 
 pub fn run() {
+    let context = tauri::generate_context!();
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--mcp")) {
+        if let Err(error) = mcp::serve(&context.config().identifier) {
+            eprintln!("ByteUnpack MCP: {error}");
+            std::process::exit(1);
+        }
+        return;
+    }
+
     tauri::Builder::default()
         .manage(Mutex::new(ActivationShortcutState::default()))
         .manage(updater::UpdateState::default())
@@ -156,6 +168,9 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             run_tool,
+            mcp::mcp_status,
+            mcp::set_mcp_enabled,
+            mcp::set_mcp_installed,
             network::network_run,
             network::network_cancel,
             native_language::set_native_language,
@@ -194,7 +209,7 @@ pub fn run() {
             installed_font_families,
             installed_font_data
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("failed to build ByteUnpack")
         .run(|app, event| {
             if let tauri::RunEvent::ExitRequested { code, api, .. } = &event {

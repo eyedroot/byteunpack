@@ -2311,3 +2311,44 @@ test("Hash checks, string counts and cron times supplement the original output",
     await page.locator(".output-pane .cm-content").filter({ hasText: "upcoming" }).waitFor();
   });
 });
+
+test("MCP settings control access, register individual agents, and copy a stdio configuration", async () => {
+  await withApp(async ({ context, bridge, url }) => {
+    bridge.mcp = {
+      command: "/Applications/ByteUnpack.app/Contents/MacOS/byteunpack-desktop",
+      enabled: false,
+      clients: [
+        { id: "codex", name: "Codex", path: ".codex/config.toml", installed: false },
+        { id: "claude", name: "Claude Code", path: ".claude.json", installed: false },
+        { id: "cursor", name: "Cursor", path: ".cursor/mcp.json", installed: false, error: "Conflicting entry" },
+        { id: "gemini", name: "Gemini CLI", path: ".gemini/settings.json", installed: false },
+      ],
+    };
+    const settings = await context.newPage();
+    await settings.setViewportSize({ width: 720, height: 620 });
+    await settings.goto(url + "/#settings");
+    const button = (name) => settings.getByRole("button", { name, exact: true });
+    await button("MCP Server").click();
+    const toggle = settings.getByRole("checkbox", { name: /Enable MCP server/ });
+    await toggle.click();
+    await toggle.and(settings.locator(":checked")).waitFor();
+    assert.equal(bridge.mcp.enabled, true);
+    assert.equal(await button("Install Cursor").isDisabled(), true);
+    for (const client of bridge.mcp.clients.filter((client) => !client.error)) {
+      await button("Install " + client.name).click();
+      await button("Remove " + client.name).waitFor();
+      assert.equal(client.installed, true);
+    }
+    await button("Copy configuration").click();
+    await button("Copied").waitFor();
+    assert.deepEqual(JSON.parse(bridge.clipboard), {
+      mcpServers: { byteunpack: { command: bridge.mcp.command, args: ["--mcp"] } },
+    });
+    await toggle.click();
+    await toggle.and(settings.locator(":not(:checked)")).waitFor();
+    assert.equal(bridge.mcp.enabled, false);
+    await button("Remove Codex").click();
+    await button("Install Codex").waitFor();
+    assert.deepEqual(bridge.mcp.clients.filter((client) => client.installed).map((client) => client.id), ["claude", "gemini"]);
+  });
+});

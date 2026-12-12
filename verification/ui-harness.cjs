@@ -136,6 +136,17 @@ async function withApp(test, {
             return;
           case "take_workspace_files":
             return bridge.workspaceFiles.splice(0, 4);
+          case "mcp_status":
+            return bridge.mcp;
+          case "set_mcp_enabled":
+            bridge.mcp.enabled = args.enabled;
+            return bridge.mcp;
+          case "set_mcp_installed": {
+            const client = bridge.mcp.clients.find((item) => item.id === args.id);
+            if (!client || client.error) throw new Error("Invalid agent");
+            client.installed = args.installed;
+            return bridge.mcp;
+          }
           case "network_run":
             if (!bridge.networkRun) throw new Error("Network fixture is not configured");
             if (!args.onProgress) return bridge.networkRun(args);

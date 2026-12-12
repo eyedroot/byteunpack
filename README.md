@@ -6,7 +6,7 @@ ByteUnpack is an open-source macOS developer toolbox. Format JSON and SQL, decod
 
 ## Download for macOS
 
-[Download ByteUnpack 0.1.11 for Apple Silicon](https://github.com/eyedroot/byteunpack/releases/download/v0.1.11/ByteUnpack-0.1.11-macOS-arm64.zip) · [Release notes and checksum](https://github.com/eyedroot/byteunpack/releases/tag/v0.1.11)
+[Download ByteUnpack 0.1.12 for Apple Silicon](https://github.com/eyedroot/byteunpack/releases/download/v0.1.12/ByteUnpack-0.1.12-macOS-arm64.zip) · [Release notes and checksum](https://github.com/eyedroot/byteunpack/releases/tag/v0.1.12)
 
 Requires macOS 14 or later. Extract `ByteUnpack.app` from the ZIP, move it to Applications, and open it. The app is signed with Developer ID Application and includes its Apple notarization ticket.
 
@@ -93,6 +93,18 @@ With the default tab bindings, `⌃⇧Tab` and `⌃Tab` also switch to the previ
 ![Tab navigation, editor search, and split layout shortcuts](docs/screenshots/byteunpack-shortcut-layout.jpg)
 
 [Design system](docs/design-system.md)
+
+## MCP server
+
+In **Settings → MCP Server**, enable the server and choose **Install** for Codex, Claude Code, Cursor, or Gemini CLI. Restart the agent to load the new configuration. For other stdio clients, use **Copy configuration**. The registration points to the current ByteUnpack executable, so install the app in its permanent location first.
+
+The agent starts ByteUnpack with `--mcp` over standard input and output. The desktop window can stay closed. The `run_tool` tool accepts `tool`, `input`, and optional `mode` and `secondary` strings. For example, these arguments format JSON locally.
+
+```json
+{"tool":"json","mode":"format","input":"{\"ok\":true}"}
+```
+
+The server exposes the 47 local tools shared with the CLI. Requests and text results are limited to 1 MiB each. Turning off the server blocks new sessions and further calls from connected agents. **Remove** deletes the selected agent’s registration.
 
 ## Run locally
 
