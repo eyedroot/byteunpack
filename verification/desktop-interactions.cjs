@@ -2352,3 +2352,51 @@ test("MCP settings control access, register individual agents, and copy a stdio 
     assert.deepEqual(bridge.mcp.clients.filter((client) => client.installed).map((client) => client.id), ["claude", "gemini"]);
   });
 });
+
+test("Cmd+K focuses the selected tool in the active group and Escape restores focus", async () => {
+  await withApp(async ({ page, bridge }) => {
+    const search = page.getByRole("combobox", { name: "Search tools and commands" });
+    const active = page.locator(".workspace-group.is-active");
+    const editor = active.locator(".input-pane .cm-content");
+    await page.locator(".search-trigger").focus();
+    await page.keyboard.press("Meta+k");
+    await search.fill("JSON");
+    await search.press("Enter");
+    await editor.and(page.locator(":focus")).waitFor();
+    await page.keyboard.type("abc");
+    assert.equal(await editor.innerText(), "abc");
+    await page.keyboard.press("Meta+k");
+    await search.press("Escape");
+    await editor.and(page.locator(":focus")).waitFor();
+    const ids = await page.locator("aside [data-tool-icon]").evaluateAll((icons) =>
+      icons.map((icon) => icon.dataset.toolIcon));
+    assert.equal(ids.length, 54);
+    for (const id of ids) {
+      await page.keyboard.press("Meta+k");
+      const option = page.locator(`[role=option] [data-tool-icon="${id}"]`).locator("..");
+      await option.click();
+      const target = id === "speed-test" ? ".run-button" :
+        ["dns-lookup", "ping", "traceroute"].includes(id) ? ".network-host input" : ".input-pane .cm-content";
+      await active.locator(target + ":focus").waitFor();
+    }
+    assert.equal(bridge.calls.filter(({ command }) => command === "network_run").length, 0);
+    await page.keyboard.press("Meta+k");
+    await search.fill("DNS Lookup");
+    await search.press("Enter");
+    await page.keyboard.type("example.com");
+    assert.equal(await active.locator(".network-host input").inputValue(), "example.com");
+    await page.keyboard.press("Meta+k");
+    await search.fill("DNS Lookup");
+    await search.press("Enter");
+    await active.locator(".network-host input:focus").waitFor();
+    await page.keyboard.press("Meta+Backslash");
+    const right = page.locator(".workspace-group").nth(1);
+    await right.waitFor();
+    await right.locator(".network-host input").click();
+    await page.keyboard.press("Meta+k");
+    await search.fill("SQL");
+    await search.press("Enter");
+    await page.keyboard.type("select 1");
+    assert.equal(await right.locator(".input-pane .cm-content").innerText(), "select 1");
+  });
+});

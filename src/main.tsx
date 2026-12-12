@@ -411,6 +411,28 @@ function App() {
     setQuery("");
   }, [sourceTabs.length, tabs, groups, selectTab, addTab, activeGroupId, activeId]);
 
+  const focusSelectedTool = useRef(false);
+  useEffect(() => {
+    if (!focusSelectedTool.current || palette) return;
+    focusSelectedTool.current = false;
+    const panel = document.querySelector(".workspace-group.is-active [data-workspace-panel]");
+    if (!panel) return;
+    const focusInput = () => {
+      const target = panel.querySelector<HTMLElement>(
+        ".input-pane .cm-content, .network-host input:enabled",
+      ) ?? panel.querySelector<HTMLElement>(".network-workbench .run-actions button:enabled");
+      target?.focus();
+      return !!target;
+    };
+    if (focusInput()) return;
+    // CodeMirror mounts its editable element after the tool switch commits.
+    const observer = new MutationObserver(() => {
+      if (focusInput()) observer.disconnect();
+    });
+    observer.observe(panel, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [palette, activeGroupId, activeId, selectedId]);
+
   const choose = useCallback(
     (tool: Tool, preferredMode?: string) => {
       invalidateInputRequest(activeId);
@@ -1115,7 +1137,10 @@ function App() {
           commands={commands}
           query={query}
           onQuery={setQuery}
-          onChoose={choose}
+          onChoose={(tool) => {
+            focusSelectedTool.current = true;
+            choose(tool);
+          }}
           onClose={() => setPalette(false)}
         />
       )}
