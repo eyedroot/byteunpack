@@ -6,7 +6,7 @@ ByteUnpack is an open-source macOS developer toolbox. Format JSON and SQL, decod
 
 ## Download for macOS
 
-[Download ByteUnpack 0.1.13 for Apple Silicon](https://github.com/eyedroot/byteunpack/releases/download/v0.1.13/ByteUnpack-0.1.13-macOS-arm64.zip) · [Release notes and checksum](https://github.com/eyedroot/byteunpack/releases/tag/v0.1.13)
+[Download ByteUnpack 0.1.14 for Apple Silicon](https://github.com/eyedroot/byteunpack/releases/download/v0.1.14/ByteUnpack-0.1.14-macOS-arm64.zip) · [Release notes and checksum](https://github.com/eyedroot/byteunpack/releases/tag/v0.1.14)
 
 Requires macOS 14 or later. Extract `ByteUnpack.app` from the ZIP, move it to Applications, and open it. The app is signed with Developer ID Application and includes its Apple notarization ticket.
 
