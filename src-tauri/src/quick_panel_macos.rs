@@ -16,7 +16,21 @@ static RTL: AtomicBool = AtomicBool::new(false);
 #[derive(Clone, Copy)]
 struct HeaderDrag {
     pointer: NSPoint,
-    origin: NSPoint,
+    frame: NSRect,
+    resize: bool,
+}
+
+fn top_left_corner(location: NSPoint, size: NSSize) -> bool {
+    location.x <= 16.0 && location.y >= size.height - 16.0
+}
+
+fn resize_from_top_left(frame: NSRect, dx: f64, dy: f64, minimum: NSSize) -> NSRect {
+    let width = (frame.size.width - dx).max(minimum.width);
+    let height = (frame.size.height + dy).max(minimum.height);
+    NSRect::new(
+        NSPoint::new(frame.origin.x + frame.size.width - width, frame.origin.y),
+        NSSize::new(width, height),
+    )
 }
 
 fn draggable_header(x: f64, width: f64, rtl: bool) -> bool {
@@ -29,7 +43,24 @@ fn draggable_header(x: f64, width: f64, rtl: bool) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::draggable_header;
+    use super::*;
+
+    #[test]
+    fn corner_resize_keeps_bottom_right_fixed_at_minimum_size_and_when_growing() {
+        let frame = NSRect::new(NSPoint::new(100.0, 50.0), NSSize::new(680.0, 480.0));
+        assert!(top_left_corner(NSPoint::new(10.0, 470.0), frame.size));
+        assert!(!top_left_corner(NSPoint::new(20.0, 470.0), frame.size));
+        assert!(!top_left_corner(NSPoint::new(10.0, 460.0), frame.size));
+        let minimum = NSSize::new(410.0, 340.0);
+        assert_eq!(
+            resize_from_top_left(frame, 400.0, -200.0, minimum),
+            NSRect::new(NSPoint::new(370.0, 50.0), minimum)
+        );
+        assert_eq!(
+            resize_from_top_left(frame, -80.0, 60.0, minimum),
+            NSRect::new(NSPoint::new(20.0, 50.0), NSSize::new(760.0, 540.0))
+        );
+    }
 
     #[test]
     fn leaves_close_control_interactive_in_both_directions() {
@@ -68,22 +99,31 @@ define_class!(
             if kind == NSEventType::LeftMouseDown {
                 let location = event.locationInWindow();
                 let frame = self.frame();
+                let resize = top_left_corner(location, frame.size);
                 let on_header = location.y > frame.size.height - 48.0
                     && draggable_header(location.x, frame.size.width, RTL.load(Ordering::Relaxed));
-                HEADER_DRAG.with(|drag| *drag.borrow_mut() = on_header.then(|| HeaderDrag {
+                HEADER_DRAG.with(|drag| *drag.borrow_mut() = (resize || on_header).then(|| HeaderDrag {
                     pointer: NSEvent::mouseLocation(),
-                    origin: frame.origin,
+                    frame,
+                    resize,
                 }));
-                if on_header {
+                if resize || on_header {
                     return;
                 }
             } else if kind == NSEventType::LeftMouseDragged {
                 if let Some(drag) = HEADER_DRAG.with(|drag| *drag.borrow()) {
                     let pointer = NSEvent::mouseLocation();
-                    self.setFrameOrigin(NSPoint::new(
-                        drag.origin.x + pointer.x - drag.pointer.x,
-                        drag.origin.y + pointer.y - drag.pointer.y,
-                    ));
+                    let dx = pointer.x - drag.pointer.x;
+                    let dy = pointer.y - drag.pointer.y;
+                    if drag.resize {
+                        let frame = resize_from_top_left(drag.frame, dx, dy, self.contentMinSize());
+                        self.setFrame_display(frame, true);
+                    } else {
+                        self.setFrameOrigin(NSPoint::new(
+                            drag.frame.origin.x + dx,
+                            drag.frame.origin.y + dy,
+                        ));
+                    }
                     return;
                 }
             } else if kind == NSEventType::LeftMouseUp

@@ -39,7 +39,18 @@ export function QuickPanel() {
   const [output, setOutput] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
-  const [inputPaneShare, setInputPaneShare] = useState(50);
+  const narrowWindow = useMemo(() => window.matchMedia("(max-width: 520px)"), []);
+  const [stacked, setStacked] = useState(narrowWindow.matches);
+  const widthShare = useState(50);
+  const heightShare = useState(50);
+  const [inputPaneShare, setInputPaneShare] = stacked ? heightShare : widthShare;
+  useEffect(() => {
+    const updateLayout = () => setStacked(narrowWindow.matches);
+    narrowWindow.addEventListener("change", updateLayout);
+    updateLayout();
+    return () => narrowWindow.removeEventListener("change", updateLayout);
+  }, [narrowWindow]);
+
   const panes = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView | null>(null);
   const generation = useRef(0);
@@ -179,9 +190,13 @@ export function QuickPanel() {
   function moveDivider(event: PointerEvent<HTMLDivElement>) {
     if (!panes.current || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
     const bounds = panes.current.getBoundingClientRect();
-    const dividerWidth = event.currentTarget.getBoundingClientRect().width;
-    const inputWidth = (direction === "rtl" ? bounds.right - event.clientX : event.clientX - bounds.left) - dividerWidth / 2;
-    setInputPaneShare(clampPaneShare(100 * inputWidth / (bounds.width - dividerWidth)));
+    const divider = event.currentTarget.getBoundingClientRect();
+    const thickness = stacked ? divider.height : divider.width;
+    const available = (stacked ? bounds.height : bounds.width) - thickness;
+    if (available <= 0) return;
+    const offset = stacked ? event.clientY - bounds.top
+      : direction === "rtl" ? bounds.right - event.clientX : event.clientX - bounds.left;
+    setInputPaneShare(clampPaneShare(100 * (offset - thickness / 2) / available));
   }
 
   return (
@@ -233,6 +248,7 @@ export function QuickPanel() {
       <div
         ref={panes}
         className="quick-editors"
+        data-stacked={stacked}
         style={{
           "--quick-input-share": `${inputPaneShare}fr`,
           "--quick-output-share": `${100 - inputPaneShare}fr`,
@@ -260,7 +276,7 @@ export function QuickPanel() {
           role="separator"
           tabIndex={0}
           aria-label={t("Resize Quick Panel panes")}
-          aria-orientation="vertical"
+          aria-orientation={stacked ? "horizontal" : "vertical"}
           aria-valuemin={minPaneShare}
           aria-valuemax={maxPaneShare}
           aria-valuenow={Math.round(inputPaneShare)}
@@ -269,9 +285,11 @@ export function QuickPanel() {
           }}
           onPointerMove={moveDivider}
           onKeyDown={(event) => {
-            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            const [decrease, increase] = stacked ? ["ArrowUp", "ArrowDown"]
+              : direction === "rtl" ? ["ArrowRight", "ArrowLeft"] : ["ArrowLeft", "ArrowRight"];
+            if (event.key !== decrease && event.key !== increase) return;
             event.preventDefault();
-            const step = (event.key === "ArrowLeft" ? -5 : 5) * (direction === "rtl" ? -1 : 1);
+            const step = event.key === decrease ? -5 : 5;
             setInputPaneShare((share) => clampPaneShare(share + step));
           }}
         />

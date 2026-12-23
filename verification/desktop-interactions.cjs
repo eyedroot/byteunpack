@@ -321,7 +321,7 @@ test("Quick Panel routes captured text through auto detection and lets the user 
   });
 });
 
-test("Quick Panel resizes side-by-side editors and stacks them in narrow windows", async () => {
+test("Quick Panel resizes side-by-side and stacked editors independently", async () => {
   await withApp(async ({ context, url }) => {
     const panel = await context.newPage();
     await panel.emulateMedia({ colorScheme: "light" });
@@ -354,12 +354,25 @@ test("Quick Panel resizes side-by-side editors and stacks them in narrow windows
     assert.equal(await divider.getAttribute("aria-valuenow"), "30");
     assert.ok((await input.boundingBox()).width < initialInput.width);
 
-    await panel.setViewportSize({ width: 500, height: 480 });
-    await divider.waitFor({ state: "hidden" });
+    await panel.setViewportSize({ width: 410, height: 900 });
+    await panel.locator('.quick-divider[aria-orientation="horizontal"]').waitFor();
+    assert.equal(await divider.evaluate((handle) => getComputedStyle(handle).cursor), "row-resize");
     const stackedInput = await input.boundingBox();
     const stackedOutput = await output.boundingBox();
     assert.equal(stackedInput.width, stackedOutput.width);
     assert.ok(stackedOutput.y > stackedInput.y + stackedInput.height);
+    assert.ok(Math.abs(stackedInput.height - stackedOutput.height) < 1);
+    await drag(panel, divider, input, 0.5, 0.2);
+    assert.equal(await divider.getAttribute("aria-valuenow"), "30");
+    assert.ok((await input.boundingBox()).height < stackedInput.height);
+    assert.ok((await output.boundingBox()).height > stackedOutput.height);
+    await drag(panel, divider, output, 0.5, 0.9);
+    assert.equal(await divider.getAttribute("aria-valuenow"), "70");
+    assert.ok((await input.boundingBox()).height > stackedInput.height);
+    await divider.press("ArrowUp");
+    assert.equal(await divider.getAttribute("aria-valuenow"), "65");
+    await divider.press("ArrowDown");
+    assert.equal(await divider.getAttribute("aria-valuenow"), "70");
 
     await panel.setViewportSize({ width: 680, height: 480 });
     await panel.emulateMedia({ colorScheme: "dark" });
